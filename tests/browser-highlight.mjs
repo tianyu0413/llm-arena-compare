@@ -1,5 +1,80 @@
 import assert from "node:assert/strict";
 
+const fillsIn = (page) =>
+  page
+    .locator("figure button[data-model]")
+    .evaluateAll((all) =>
+      all.map((bar) => [
+        bar.dataset.model,
+        bar.querySelector("[data-direction]").style.backgroundColor,
+      ]),
+    );
+
+async function registryChanges(browser, base, group) {
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
+  const errors = [];
+  ctx.on("page", (p) => p.on("pageerror", (e) => errors.push(e.message)));
+  const button = (p, name) => p.getByRole("button", { name, exact: true });
+  const link = (ids) =>
+    base +
+    "/?" +
+    new URLSearchParams({ models: ids.join(","), boards: "text,coding" });
+  const ready = (page) =>
+    page.locator("figure button[data-model]").first().waitFor();
+  try {
+    const page = await ctx.newPage();
+    const [a, b, c, d, e, f] = group;
+    await page.addInitScript(
+      (ids) => {
+        const prefix = "llm-arena-compare:";
+        if (localStorage.getItem(prefix + "watch.v2") !== null) return;
+        for (const field of ["watch.v2", "colors"])
+          localStorage.setItem(prefix + field, JSON.stringify(ids));
+      },
+      ["test/gone-a", a, b, "test/gone-b", c],
+    );
+    await page.goto(base);
+    await ready(page);
+    const before = await fillsIn(page);
+    assert.equal(before.length, 6);
+    await page.locator(".expired").tap();
+    await button(page, "清除这些记录").tap();
+    await page.locator(".expired").waitFor({ state: "hidden" });
+    assert.deepEqual(await fillsIn(page), before);
+    await page.reload();
+    await ready(page);
+    assert.deepEqual(await fillsIn(page), before);
+
+    // The personal registry may change, but another tab's open comparison of
+    // unsaved models must keep the same colors for the duration of that view.
+    const shared = await ctx.newPage();
+    await shared.goto(link([d, e]));
+    await ready(shared);
+    const colors = await fillsIn(shared);
+    assert.equal(colors.length, 4);
+    await page.goto(link([f]));
+    await button(page, "加入自选").tap();
+    await page.locator('tr[data-id="' + f + '"]').waitFor();
+    await button(page, "EN").tap();
+    await button(shared, "Add all").waitFor();
+    assert.deepEqual(await fillsIn(shared), colors);
+    await button(shared, "My watchlist").tap();
+    await shared.locator('tr[data-id="' + f + '"]').waitFor();
+    const updated = new Map(await fillsIn(shared));
+    for (const [id, color] of before) assert.equal(updated.get(id), color);
+    assert.equal(updated.size, 4);
+    assert.equal(new Set(updated.values()).size, 4);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+}
+
 export async function verifyHighlights({ browser, base, raw, save }) {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 900 },
@@ -14,6 +89,7 @@ export async function verifyHighlights({ browser, base, raw, save }) {
     .slice(0, 6)
     .map(([i]) => raw.catalog[i].id);
   assert.equal(group.length, 6);
+  await registryChanges(browser, base, group);
   const bars = page.locator("figure button[data-model]");
   const board = page.locator('figure[data-board="text"] button[data-model]');
   const row = (id) => page.locator('tr[data-id="' + id + '"]');
@@ -44,13 +120,7 @@ export async function verifyHighlights({ browser, base, raw, save }) {
     await page.goto(base);
     await bars.first().waitFor();
     await page.evaluate(() => document.fonts.ready);
-    const colors = () =>
-      bars.evaluateAll((all) =>
-        all.map((bar) => [
-          bar.dataset.model,
-          bar.querySelector("[data-direction]").style.backgroundColor,
-        ]),
-      );
+    const colors = () => fillsIn(page);
     const original = await colors();
     assert.equal(original.length, 12);
     assert.equal(new Set(original.map(([, c]) => c)).size, 6);

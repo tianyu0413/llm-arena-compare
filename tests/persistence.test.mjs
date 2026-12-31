@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { loadSettings, addModels } from "../lib/preferences.ts";
+import { modelColors } from "../lib/comparison.ts";
+import {
+  loadSettings,
+  addModels,
+  forgetUnavailable,
+} from "../lib/preferences.ts";
 import { kinds } from "../lib/arena.ts";
 import { prefix } from "../lib/watch.ts";
 import {
@@ -67,12 +72,89 @@ test("forgetting unavailable records explicitly clears a dormant reference and p
   });
   const old = load([a, b]);
   persistSettings(storage, old);
-  persistSettings(storage, { ...old, unavailable: [], colors: [a, b] }, old);
+  persistSettings(storage, forgetUnavailable(old), old);
   const restored = load([a, b, c]);
   assert.deepEqual(restored.watch, [a, b]);
   assert.deepEqual(restored.pins, [b]);
   assert.equal(restored.baseline, "");
-  assert.deepEqual(restored.colors, [a, b]);
+  assert.ok(!restored.colors.includes(c));
+  assert.equal(
+    modelColors(restored.colors).get(b),
+    modelColors(old.colors).get(b),
+  );
+});
+
+test("forgetting two missing models keeps existing colors and frees their slots for new models", () => {
+  const { load, storage } = fixture({
+    "watch.v2": [a, b, c, d],
+    colors: [a, b, c, d],
+  });
+  const old = load([b, d]);
+  const original = modelColors(old.colors);
+  const updated = forgetUnavailable(old);
+  persistSettings(storage, updated, old);
+  const again = load([a, b, c, d]);
+  assert.deepEqual(again.watch, [b, d]);
+  const remaining = modelColors(again.colors);
+  assert.equal(remaining.size, 2);
+  for (const id of [b, d]) assert.equal(remaining.get(id), original.get(id));
+  for (const id of [a, c]) assert.ok(!again.colors.includes(id));
+  const shared = modelColors(again.colors, [b, c, a]);
+  const next = addModels(again, [c, c, b, a]);
+  assert.deepEqual(next.colors, [c, b, a, d]);
+  assert.deepEqual(modelColors(next.colors), shared);
+  assert.equal(
+    sessionReader(updated, storage.getItem)(prefix + "colors"),
+    JSON.stringify(again.colors),
+  );
+});
+
+test("complete a legacy color order before moving rows even if one model is temporarily absent", () => {
+  for (const colors of [undefined, [a]]) {
+    const { load, storage } = fixture({
+      "watch.v2": [a, b, c, d],
+      ...(colors ? { colors } : {}),
+    });
+    const before = load([a, c, d]);
+    assert.deepEqual(before.colors, [a, b, c, d]);
+    persistSettings(storage, before);
+    persistSettings(storage, { ...before, watch: [a, d, c] }, before);
+    const after = load([a, b, c, d]);
+    assert.deepEqual(after.watch, [a, b, d, c]);
+    assert.deepEqual(after.colors, before.colors);
+  }
+});
+test("complete an interrupted color write into existing vacancies before reordering", () => {
+  const { storage, load } = fixture({
+    "watch.v2": [a, b, c],
+    colors: [a, b, c],
+  });
+  const old = load([a, c]);
+  persistSettings(storage, forgetUnavailable(old), old);
+  // The watchlist was saved but the color write failed.
+  storage.setItem(prefix + "watch.v2", JSON.stringify([a, c, d, b]));
+  const recovered = load([a, b, c, d]);
+  assert.deepEqual(recovered.colors, [a, d, c, b]);
+  persistSettings(storage, recovered);
+  persistSettings(storage, { ...recovered, watch: [b, c, a, d] }, recovered);
+  assert.deepEqual(load([a, b, c, d]).colors, recovered.colors);
+});
+
+test("initial color completion cannot undo another tab’s assignment or removal", () => {
+  for (const [colors, watch] of [
+    [
+      [b, a],
+      [b, a, c],
+    ],
+    [[a], [a, c]],
+  ]) {
+    const { load, storage } = fixture({ "watch.v2": [a, b, c], colors: [a] });
+    const before = load([a, b, c]);
+    storage.setItem(prefix + "colors", JSON.stringify(colors));
+    storage.setItem(prefix + "watch.v2", JSON.stringify(watch));
+    persistSettings(storage, before);
+    assert.equal(storage.getItem(prefix + "colors"), JSON.stringify(colors));
+  }
 });
 test("a language change never rolls back another tab's new watchlist", () => {
   const { load, storage, writes } = fixture({ favorites: ["a", "b"] });

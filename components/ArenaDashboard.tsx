@@ -21,6 +21,7 @@ import {
 } from "@/lib/comparison";
 import {
   addModels,
+  forgetUnavailable,
   removeModels,
   startExample,
   replaceBoard,
@@ -176,6 +177,9 @@ function Workspace({
     )
       open(undefined);
   });
+  // A second tab can add unrelated models while this link is open. Keep the
+  // temporary, unsaved colors anchored to the registry at navigation time.
+  const [linkColors, setLinkColors] = useState(s.colors);
   const timer = useRef(0);
   const listBeforeSearch = useRef(s.watch);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -187,6 +191,7 @@ function Workspace({
       if (query === next) return;
       const params = new URLSearchParams(next);
       setQuery(next);
+      setLinkColors(s.colors);
       setLegacy(!params.has("models") && params.get("board") === "code");
       setView({});
       setMarked([]);
@@ -201,7 +206,7 @@ function Workspace({
       window.removeEventListener("hashchange", navigate);
       window.removeEventListener("popstate", navigate);
     };
-  }, [query]);
+  }, [query, s.colors]);
   useEffect(() => {
     if (link || panel) return;
     function shortcut(e: KeyboardEvent) {
@@ -245,7 +250,7 @@ function Workspace({
     : focus
       ? selectionReference(selected, s.baseline, temporaryRef)
       : s.baseline;
-  const colors = modelColors([...s.colors, ...ids]);
+  const colors = modelColors(shared ? linkColors : s.colors, ids);
   // A temporary comparison keeps the order in which models were picked.
   // Sorting the watchlist must not change its shared links or exports.
   const chosen = focus ? chartItems : selected.length ? find(selected) : rows;
@@ -838,10 +843,7 @@ function Workspace({
           <button
             className="plain danger"
             onClick={() => {
-              patch({
-                unavailable: [],
-                colors: s.colors.filter((id) => !s.unavailable.includes(id)),
-              });
+              setSettings(forgetUnavailable);
               close();
             }}
           >

@@ -14,7 +14,12 @@ import {
   type Pair,
   type Read,
 } from "./watch.ts";
-import { lowest, validReference } from "./comparison.ts";
+import {
+  colorSlots,
+  forgetColors,
+  lowest,
+  validReference,
+} from "./comparison.ts";
 import { asPair, type View } from "./share.ts";
 
 export type Theme = "system" | "dark" | "light";
@@ -48,9 +53,13 @@ export function loadSettings(all: Catalog, read: Read): Settings {
   const visible = columns.filter((c) => savedColumns?.includes(c));
   // Retain canonical IDs temporarily absent from a release without
   // counting them as selected or substituting similarly named models.
-  const unavailable = [
-    ...new Set(readList(read, prefix + "watch.v2") ?? []),
-  ].filter((id) => id.includes("/") && !all.has(id));
+  const saved = [...new Set(readList(read, prefix + "watch.v2") ?? [])].filter(
+    (id) => id.includes("/") || all.has(id),
+  );
+  const unavailable = saved.filter((id) => !all.has(id));
+  const registered = (readList(read, prefix + "colors") ?? []).filter(
+    (id) => id.includes("/") || all.has(id),
+  );
   const firstVisit =
     ["watch.v2", "favorites", "text:favorites", "code:favorites"].every(
       (k) => read(prefix + k) === null,
@@ -81,14 +90,9 @@ export function loadSettings(all: Catalog, read: Read): Settings {
     sort: sortBy
       ? { column: sortBy, direction: dir === "-1" ? -1 : 1 }
       : undefined,
-    colors: [
-      ...new Set([
-        ...(readList(read, prefix + "colors") ?? []).filter(
-          (id) => all.has(id) || id.includes("/"),
-        ),
-        ...watch,
-      ]),
-    ],
+    // A legacy list can lack some or all assignments. Include temporarily
+    // absent entries in their saved positions before adding migrated IDs.
+    colors: colorSlots(registered, [...saved, ...watch]),
   };
 }
 export function serialize(s: Settings): Record<string, string> {
@@ -143,8 +147,15 @@ export function addModels(s: Settings, ids: string[]): Settings {
     ...s,
     example: false,
     watch: [...new Set([...s.watch, ...ids])],
-    colors: [...new Set([...s.colors, ...ids])],
+    colors: colorSlots(s.colors, ids),
     baseline: s.watch.length ? s.baseline : lowest,
+  };
+}
+export function forgetUnavailable(s: Settings): Settings {
+  return {
+    ...s,
+    colors: forgetColors(s.colors, s.unavailable),
+    unavailable: [],
   };
 }
 export function removeModels(s: Settings, ids: string[]): Settings {

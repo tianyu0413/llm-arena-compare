@@ -25,10 +25,33 @@ function extraColor(i: number) {
   return "oklch(" + lightness + "% " + chroma + " " + hue + ")";
 }
 
-export function modelColors(ids: string[]) {
-  return new Map(
-    [...new Set(ids)].map((id, i) => [id, palette[i] ?? extraColor(i)]),
-  );
+// IDs always have a nonempty provider before the slash. A unique, anonymous
+// placeholder survives serialization without retaining a forgotten model ID.
+const vacancy = (index: number) => "/vacant/" + index;
+export function forgetColors(slots: string[], ids: string[]) {
+  const forgotten = new Set(ids);
+  return slots.map((id, i) => (forgotten.has(id) ? vacancy(i) : id));
+}
+
+export function colorSlots(previous: string[], additions: string[]) {
+  const used = new Set(previous);
+  const slots = [...used];
+  let i = 0;
+  for (const id of additions) {
+    if (used.has(id)) continue;
+    while (i < slots.length && slots[i] !== vacancy(i)) i++;
+    slots[i++] = id;
+    used.add(id);
+  }
+  return slots;
+}
+
+export function modelColors(saved: string[], additions: string[] = []) {
+  const colors = new Map<string, string>();
+  colorSlots(saved, additions).forEach((id, i) => {
+    if (id !== vacancy(i)) colors.set(id, palette[i] ?? extraColor(i));
+  });
+  return colors;
 }
 
 // Canonical model IDs always contain a slash. Empty is the original

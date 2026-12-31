@@ -1,4 +1,5 @@
 import { kinds } from "./arena.ts";
+import { colorSlots } from "./comparison.ts";
 import { prefix, readList, type Boards, type Read } from "./watch.ts";
 import { serialize, type Settings } from "./preferences.ts";
 
@@ -64,7 +65,14 @@ export function persistSettings(
     if (!clear && before?.[field] === encoded) continue;
     const key = prefix + field;
     const stored = storage.getItem(key);
-    if (!before && stored !== null) continue;
+    if (!before && field === "colors" && stored !== encoded) {
+      // An interrupted write can leave missing assignments or free slots.
+      // Repair only if the latest stored list still implies the same colors.
+      const slots = readList(() => stored, key) ?? [];
+      const watch = readList((k) => storage.getItem(k), prefix + "watch.v2");
+      if (!watch || JSON.stringify(colorSlots(slots, watch)) !== encoded)
+        continue;
+    } else if (!before && stored !== null) continue;
     let value = encoded;
     if (hidden.size && (field === "watch.v2" || field === "pins")) {
       value = preserveSlots(
