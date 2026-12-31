@@ -12,7 +12,9 @@ import {
   X,
   ArrowUp,
 } from "lucide-react";
-import { modelLabel, type Item, type Lang } from "@/lib/watch";
+import { modelLabel, type Item, type Lang, type Pair } from "@/lib/watch";
+import { kinds } from "@/lib/arena";
+import { lowest } from "@/lib/comparison";
 import type { Theme } from "@/lib/preferences";
 import { Modal } from "./Modal";
 
@@ -113,19 +115,32 @@ export function Themes({
 
 export function Reference({
   items,
+  pair,
   baseline,
   onBaseline,
   colors,
   t,
 }: {
   items: Item[];
+  pair: Pair;
   baseline: string;
   onBaseline: (id: string) => void;
   colors: Map<string, string>;
   t: Lang;
 }) {
+  const covered = (k: Pair[number]) => items.filter((m) => m[k]).length >= 2;
+  if (!pair.some(covered)) {
+    return (
+      <span role="status" className="reference coverage-note">
+        {kinds.some(covered)
+          ? t("当前两榜缺少可比成绩", "No pairs on these boards")
+          : t("这组模型暂无共同榜单", "No shared board for this group")}
+      </span>
+    );
+  }
   const ref = items.find((m) => m.id === baseline);
-  const top = t("本组各榜最高分", "Best per board");
+  const top = t("各榜组内最高分", "Highest per board");
+  const low = t("各榜组内最低分", "Lowest per board");
   return (
     <label className="reference">
       <span>{t("分差参照", "Compare to")}</span>
@@ -136,13 +151,16 @@ export function Reference({
             style={{ backgroundColor: colors.get(ref.id) }}
           />
         )}
-        <b>{ref ? modelLabel(ref, t) : top}</b>
+        <b aria-live="polite">
+          {ref ? modelLabel(ref, t) : baseline === lowest ? low : top}
+        </b>
         <ChevronDown />
         <select
           aria-label={t("分差参照", "Compare to")}
           value={baseline}
           onChange={(e) => onBaseline(e.target.value)}
         >
+          <option value={lowest}>{low}</option>
           <option value="">{top}</option>
           {items.map((m) => (
             <option value={m.id} key={m.id}>

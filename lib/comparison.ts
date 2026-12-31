@@ -1,28 +1,50 @@
 import type { Item } from "./watch";
-import type { Kind } from "./arena";
+import { kinds, type Kind } from "./arena.ts";
 
 // The caller retains the assignment order separately from the watchlist itself.
 const palette = [
   "#129585",
-  "#db7744",
+  "#d87240",
   "#5079df",
   "#885fc7",
   "#b95581",
   "#278eaf",
-  "#c18a22",
+  "#b8811c",
   "#628f46",
   "#ad5845",
-  "#5966ae",
+  "#5969b2",
   "#aa4db8",
   "#38836b",
 ];
+// HSL lightness varies visibly with hue. These OKLCH bands keep the
+// generated fills legible on both chart backgrounds and their hover states.
+function extraColor(i: number) {
+  const lightness = [56.5, 61, 58][i % 3];
+  const chroma = [0.14, 0.11, 0.093, 0.155, 0.123][i % 5];
+  const hue = ((i * 137.508) % 360).toFixed(3);
+  return "oklch(" + lightness + "% " + chroma + " " + hue + ")";
+}
+
 export function modelColors(ids: string[]) {
   return new Map(
-    [...new Set(ids)].map((id, i) => [
-      id,
-      palette[i] ?? `hsl(${(i * 137.508) % 360} 53% ${43 + (i % 3) * 6}%)`,
-    ]),
+    [...new Set(ids)].map((id, i) => [id, palette[i] ?? extraColor(i)]),
   );
+}
+
+// Canonical model IDs always contain a slash. Empty is the original
+// "highest on each board" mode and must keep its meaning for older links.
+export const lowest = "low";
+export function validReference(ref: string, ids: string[]) {
+  return ref === lowest || ref === "" || ids.includes(ref);
+}
+export function selectionReference(
+  selected: string[],
+  saved: string,
+  temporary?: string,
+) {
+  if (temporary !== undefined && validReference(temporary, selected))
+    return temporary;
+  return validReference(saved, selected) ? saved : lowest;
 }
 
 // Subtract the same tenths the user can see, with no hidden precision.
@@ -83,9 +105,12 @@ export function comparison(items: Item[], kind: Kind, baseline = "") {
     })
     .sort((a, b) => b.score - a.score || a.rank - b.rank);
   const missing = items.filter((item) => !Number.isFinite(item[kind]?.score));
-  const reference = baseline
-    ? ranked.find((r) => r.item.id === baseline)?.score
-    : ranked[0]?.score;
+  const reference =
+    baseline === lowest
+      ? ranked.at(-1)?.score
+      : baseline
+        ? ranked.find((r) => r.item.id === baseline)?.score
+        : ranked[0]?.score;
   // Keep the requested reference separate from a visibly labelled fallback.
   const raw = ranked.length < 2;
   const fallback = !raw && reference === undefined;
@@ -113,7 +138,19 @@ type Comparison = ReturnType<typeof comparison>;
 // A common origin helps scan two related score deltas. Keep separate scales
 // if it would flatten one board, or either board has a different reference.
 export function sharedAxis(a: Comparison, b: Comparison) {
-  if (a.raw || b.raw || a.fallback || b.fallback) return;
+  if (a.raw || b.raw || a.fallback !== b.fallback) return;
   const combined = axis(Math.min(a.low, b.low), Math.max(a.high, b.high));
-  if (combined.step <= Math.min(a.step, b.step) * 1.5) return combined;
+  if (combined.step <= Math.min(a.step, b.step) * 1.8) return combined;
+}
+
+// Offer unused dimensions with actual overlap, never change a board silently.
+export function alternatives(items: Item[], visible: readonly Kind[]) {
+  return kinds
+    .filter((kind) => !visible.includes(kind))
+    .map((kind) => ({
+      kind,
+      hits: items.filter((item) => Number.isFinite(item[kind]?.score)).length,
+    }))
+    .filter((choice) => choice.hits >= 2)
+    .sort((a, b) => b.hits - a.hits);
 }

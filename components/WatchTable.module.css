@@ -116,6 +116,12 @@
   font-size: 11.5px;
   overflow-wrap: normal;
 }
+.other {
+  display: flex;
+  gap: 2px 9px;
+  flex-wrap: wrap;
+}
+.other > span,
 .context > span {
   white-space: nowrap;
 }

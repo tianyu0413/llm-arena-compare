@@ -56,6 +56,7 @@
 }
 .chart time {
   margin-left: auto;
+  white-space: nowrap;
 }
 .title {
   padding: 4px;
@@ -123,13 +124,43 @@ button.title:hover,
   flex-basis: 100%;
   color: var(--accent);
 }
+.anchorHint {
+  font-size: 12px;
+  color: var(--sub);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.chart[data-empty-pair="true"] .empty {
+  align-items: flex-start;
+  min-height: 0;
+  padding: 0;
+}
+.chart[data-empty-pair="true"] .empty:empty {
+  display: none;
+}
+.chart[data-empty-pair="true"] .empty button {
+  padding-left: 0;
+}
 .empty {
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding-block: 14px;
   min-height: calc(var(--plot) + 90px);
   text-align: center;
   color: var(--sub);
   font-size: 14px;
+}
+.empty .winner {
+  color: var(--ink);
+  justify-content: center;
+  font-size: 14px;
+}
+.empty button {
+  color: var(--accent);
+  gap: 3px;
 }
 .frame {
   display: flex;
@@ -216,9 +247,8 @@ button.title:hover,
 .bar[data-direction="zero"]::before {
   content: "";
   position: absolute;
-  inset: -1.5px 0 auto;
-  height: 3px;
-  border-radius: 3px;
+  inset: 0 0 auto;
+  height: 1px;
   background: inherit;
 }
 .label {
@@ -245,11 +275,13 @@ button.title:hover,
 .column[data-active="true"] .label {
   background: var(--wash);
 }
-.column[data-muted="true"] .bar {
-  box-shadow: inset 0 0 0 80px color-mix(in srgb, var(--bg) 57%, transparent);
-}
-.column[data-muted="true"] .bar[data-direction="zero"]::before {
-  opacity: 0.54;
+@media (hover: hover) {
+  .column[data-muted="true"] .bar {
+    box-shadow: inset 0 0 0 80px color-mix(in srgb, var(--bg) 57%, transparent);
+  }
+  .column[data-muted="true"] .bar[data-direction="zero"]::before {
+    opacity: 0.54;
+  }
 }
 .caption {
   display: block;
@@ -268,7 +300,8 @@ button.title:hover,
 .score {
   font-size: 12px;
   font-weight: 500;
-  gap: 5px;
+  white-space: nowrap;
+  gap: 4px;
   justify-content: center;
   margin-bottom: 1px;
 }
@@ -288,9 +321,26 @@ button.title:hover,
 .missing summary {
   cursor: pointer;
 }
-@container slot (max-width:91px) {
+@container slot (max-width:78px) {
+  .score {
+    flex-direction: column;
+    gap: 0;
+    line-height: 1.15;
+    margin-bottom: 2px;
+  }
   .score .wideRank {
-    display: none;
+    font-size: 10px;
+    line-height: 1.2;
+  }
+  .score b {
+    font-size: 12px;
+  }
+  .caption {
+    margin-top: 5px;
+  }
+  .caption > span:last-child {
+    display: block;
+    line-height: 1.22;
   }
 }
 @container slot (max-width:65px) {
@@ -343,7 +393,7 @@ button.title:hover,
     --plot: 84px;
     --slot: 51px;
     --axis: 32px;
-    --space: 21px;
+    --space: 20px;
   }
   .chart + .chart {
     padding-top: 5px;
@@ -355,6 +405,7 @@ button.title:hover,
     gap: 5px;
   }
   .chart time,
+  .anchorHint,
   .summary {
     font-size: 11px;
   }
@@ -402,6 +453,12 @@ button.title:hover,
   }
 }
 @container comparison (max-width:350px) {
+  .chart figcaption {
+    gap: 3px;
+  }
+  .chart figcaption:has(.controls) time span {
+    display: none;
+  }
   .title {
     font-size: 14px;
     gap: 2px;
@@ -409,8 +466,25 @@ button.title:hover,
   .title svg {
     width: 14px;
   }
-  .chart time {
+  .chart time,
+  .anchorHint {
     font-size: 10.5px;
+  }
+}
+@media (max-width: 500px) and (max-height: 640px) {
+  .grid {
+    gap: 4px;
+    padding-block: 4px;
+  }
+  .chart {
+    --plot: 64px;
+    --space: 19px;
+  }
+  .chart + .chart {
+    padding-top: 3px;
+  }
+  .summary {
+    margin-block: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

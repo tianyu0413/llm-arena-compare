@@ -14,7 +14,11 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { kinds, type Kind } from "@/lib/arena";
-import { modelColors } from "@/lib/comparison";
+import {
+  modelColors,
+  validReference,
+  selectionReference,
+} from "@/lib/comparison";
 import {
   addModels,
   removeModels,
@@ -135,7 +139,7 @@ function Workspace({
       setMarked(remaining);
       if (
         remaining.length < 2 ||
-        (temporaryRef && !remaining.includes(temporaryRef))
+        (temporaryRef && !validReference(temporaryRef, remaining))
       )
         setTemporaryRef(undefined);
     }
@@ -194,16 +198,11 @@ function Workspace({
   const focus = selected.length >= 2;
   const chartItems = focus ? find(selected) : find(ids);
   const baseline = shared
-    ? ids.includes(shared.baseline)
+    ? validReference(shared.baseline, ids)
       ? shared.baseline
       : ""
     : focus
-      ? temporaryRef !== undefined &&
-        (!temporaryRef || selected.includes(temporaryRef))
-        ? temporaryRef
-        : selected.includes(s.baseline)
-          ? s.baseline
-          : selected[0]
+      ? selectionReference(selected, s.baseline, temporaryRef)
       : s.baseline;
   const colors = modelColors([...s.colors, ...ids]);
   const chosen = selected.length
@@ -230,7 +229,10 @@ function Workspace({
     );
   }
   function select(next: string[]) {
-    if (next.length < 2 || (temporaryRef && !next.includes(temporaryRef)))
+    if (
+      next.length < 2 ||
+      (temporaryRef && !validReference(temporaryRef, next))
+    )
       setTemporaryRef(undefined);
     setMarked(next);
   }
@@ -538,6 +540,7 @@ function Workspace({
             <ScoreComparison
               {...common}
               items={chartItems}
+              chooseBoard={changeBoard}
               onBoard={(slot) => open({ slot })}
             />
             {!!selected.length && (

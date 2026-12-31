@@ -14,6 +14,7 @@ import {
   type Pair,
   type Read,
 } from "./watch.ts";
+import { lowest, validReference } from "./comparison.ts";
 import { asPair, type View } from "./share.ts";
 
 export type Theme = "system" | "dark" | "light";
@@ -65,7 +66,7 @@ export function loadSettings(all: Catalog, read: Read): Settings {
     (custom ? legacyPair : defaultPair);
   const ref = read(prefix + "baseline");
   const baseline =
-    ref === null ? (watch[0] ?? "") : watch.includes(ref) ? ref : "";
+    ref === null ? lowest : validReference(ref, watch) ? ref : "";
   const [column, dir] = readList(read, prefix + "sort") ?? [];
   const sortBy = visible.find((c) => c === column);
   return {
@@ -143,7 +144,7 @@ export function addModels(s: Settings, ids: string[]): Settings {
     example: false,
     watch: [...new Set([...s.watch, ...ids])],
     colors: [...new Set([...s.colors, ...ids])],
-    baseline: s.watch.length ? s.baseline : (ids[0] ?? ""),
+    baseline: s.watch.length ? s.baseline : lowest,
   };
 }
 export function removeModels(s: Settings, ids: string[]): Settings {
@@ -153,7 +154,7 @@ export function removeModels(s: Settings, ids: string[]): Settings {
     example: false,
     watch: s.watch.filter(keep),
     pins: s.pins.filter(keep),
-    baseline: keep(s.baseline) ? s.baseline : "",
+    baseline: keep(s.baseline) ? s.baseline : lowest,
   };
 }
 export function replaceBoard(

@@ -108,6 +108,31 @@ function anchorSelection(input: HTMLInputElement) {
   requestAnimationFrame(align);
 }
 
+// A model can appear exclusively on other boards. Show where it is
+// listed, without presenting that score as a result on either active board.
+function otherRanks(m: Item, pair: Pair, t: Lang) {
+  if (m.ambiguous || pair.some((k) => m[k])) return;
+  const available = kinds.filter((k) => m[k]);
+  const shown = available.length <= 2 ? available : available.slice(0, 1);
+  return (
+    <span className={styles.other} data-available>
+      {shown.map((k) => (
+        <span key={k}>
+          {boardName(t, k)} #{m[k]?.rank}
+        </span>
+      ))}
+      {available.length > 2 && (
+        <span>
+          {t(
+            "另 " + (available.length - 1) + " 榜",
+            "+" + (available.length - 1) + " boards",
+          )}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function contextLabel(m: Item, t: Lang) {
   if (!m.context)
     return m.router ? t("上限 —", "Max context —") : t("暂无报价", "No price");
@@ -236,7 +261,8 @@ function Details({
             (k) =>
               m[k] && (
                 <b key={k}>
-                  {boardName(t, k)} #{m[k].rank}
+                  {boardName(t, k)} #{m[k].rank} ·{" "}
+                  {displayScore(m[k].score).toFixed(1)}
                 </b>
               ),
           )}
@@ -441,8 +467,7 @@ export function WatchTable({
                 status = checked.has(m.id);
               const canCompare =
                 (!focused || status) &&
-                group.length > 1 &&
-                pair.some((k) => m[k]);
+                pair.some((k, i) => m[k] && best[i] !== null);
               const rateInfo = rateLabel(m, t);
               const toggleRow = () => setExpanded(toggle(expanded, m.id));
               const shared = { boards, pair, t, m };
@@ -484,7 +509,9 @@ export function WatchTable({
                           m={m}
                           t={t}
                           compact
-                          detail={prices ? contextLabel(m, t) : undefined}
+                          detail={
+                            prices ? contextLabel(m, t) : otherRanks(m, pair, t)
+                          }
                         />
                         {pins?.includes(m.id) && (
                           <Pin

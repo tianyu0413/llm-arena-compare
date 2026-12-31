@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { verifyOverview } from "./browser-overview.mjs";
+import { verifyCharts } from "./browser-charts.mjs";
 import { verifyMovements } from "./browser-movements.mjs";
 
 const base = process.env.BASE_URL || "http://127.0.0.1:3000";
@@ -78,7 +79,7 @@ try {
               .querySelector("[data-direction]")
               .nextElementSibling.getBoundingClientRect().top,
             height: rect.height,
-            reference: b.dataset.reference === "true",
+            anchor: b.dataset.anchor === "true",
             name: b.ariaLabel,
           };
         }),
@@ -105,7 +106,7 @@ try {
         Math.round(score * 10),
       ]),
     );
-    const baseline = bars.find((b) => b.reference).id;
+    const baseline = bars.find((b) => b.anchor).id;
     for (const b of bars) {
       assert.equal(b.color, colors.get(b.id));
       assert.ok(Math.abs(b.origin - bars[0].origin) < 1, "bars share an axis");
@@ -356,6 +357,8 @@ try {
   await click("重试");
   await ready();
   assert.deepEqual(errors, []);
+  await context.close();
+  await verifyCharts({ browser, base, raw, folder });
   console.log("Browser checks passed", raw.revision);
 } finally {
   await browser.close();

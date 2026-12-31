@@ -1,6 +1,14 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { comparison, difference, pointGap, sharedAxis } from "@/lib/comparison";
+import type { Kind } from "@/lib/arena";
+import {
+  alternatives,
+  comparison,
+  difference,
+  pointGap,
+  lowest,
+  sharedAxis,
+} from "@/lib/comparison";
 import {
   boardTitle,
   modelLabel,
@@ -22,32 +30,51 @@ type Props = {
   highlight: string;
   onHighlight: (id: string) => void;
   onBoard?: (slot: 0 | 1) => void;
+  chooseBoard?: (slot: 0 | 1, kind: Kind) => void;
 };
 
 // Scroll the plot, leaving the axis and the board summary fixed.
-function useChartScroll(hasRows: boolean, long: boolean) {
+function useChartScroll(group: string, long: boolean) {
   const viewport = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState({ left: false, right: false });
+  const [edges, setEdges] = useState({
+    left: false,
+    right: false,
+    first: 0,
+    end: Infinity,
+  });
   useLayoutEffect(() => {
     const node = viewport.current;
-    if (!node || !hasRows) return;
+    if (!node) return;
+    let first = 0,
+      count = 0,
+      size = 1;
     const inspect = () => {
+      if (!count) return;
+      first = Math.max(0, Math.round(node.scrollLeft / size));
+      const end = first + count;
       const left = node.scrollLeft > 1;
       const right = node.scrollWidth - node.clientWidth - node.scrollLeft > 1;
+      const next = { first, end, left, right };
       setEdges((prev) =>
-        prev.left === left && prev.right === right ? prev : { left, right },
+        prev.first === next.first &&
+        prev.end === end &&
+        prev.left === left &&
+        prev.right === right
+          ? prev
+          : next,
       );
     };
     const fit = () => {
+      if (!node.clientWidth) return;
       const slot = parseFloat(
         getComputedStyle(node).getPropertyValue("--slot"),
       );
-      const count = Math.max(1, Math.floor(node.clientWidth / slot));
+      count = Math.max(1, Math.floor(node.clientWidth / slot));
       node.style.setProperty("--page-size", String(count));
-      // A rotation can change both the viewport and the item width while
-      // the old scroll offset still points into the middle of a column.
-      const size = node.getBoundingClientRect().width / count;
-      const target = size && Math.round(node.scrollLeft / size) * size;
+      // Keep the same leading model through a rotation. A changed board or
+      // comparison group starts at the leaders, a new reference stays put.
+      size = node.getBoundingClientRect().width / count;
+      const target = first * size;
       if (Math.abs(target - node.scrollLeft) > 1)
         node.scrollTo({ left: target, behavior: "instant" });
       inspect();
@@ -60,10 +87,14 @@ function useChartScroll(hasRows: boolean, long: boolean) {
       observer.disconnect();
       node.removeEventListener("scroll", inspect);
     };
-  }, [hasRows, long]);
+  }, [group, long]);
   function move(direction: number) {
     const node = viewport.current;
-    if (node) node.scrollBy({ left: direction * node.clientWidth });
+    if (node)
+      node.scrollBy({
+        left: direction * node.clientWidth,
+        behavior: "instant",
+      });
   }
   return { viewport, edges, move };
 }
@@ -83,7 +114,12 @@ function navigate(event: KeyboardEvent<HTMLDivElement>) {
             : null;
   if (destination instanceof HTMLButtonElement) {
     event.preventDefault();
-    destination.focus();
+    destination.focus({ preventScroll: true });
+    destination.scrollIntoView({
+      block: "nearest",
+      inline: "nearest",
+      behavior: "instant",
+    });
   }
 }
 
@@ -100,24 +136,37 @@ function Chart({
   highlight,
   onHighlight,
   onBoard,
+  chooseBoard,
+  suggestion,
+  emptyPair,
+  items,
 }: Props & {
+  emptyPair: boolean;
+  suggestion?: { kind: Kind; hits: number };
   slot: 0 | 1;
   data: ReturnType<typeof comparison>;
   scale: ReturnType<typeof sharedAxis>;
 }) {
   const kind = pair[slot];
-  const { ranked, missing, reference, anchor, fallback, raw, points } = data;
+  const { ranked, missing, anchor, fallback, raw, points } = data;
   const { ticks, position, zero } = scale ?? data;
   const title = boardTitle(t, kind);
-  const long = ranked.some((m) => modelLabel(m.item, t).length > 25);
-  const { viewport, edges, move } = useChartScroll(ranked.length > 0, long);
+  const date = boards[kind].date;
+  const heading = useRef<HTMLButtonElement>(null);
+  const long = ranked.some((m) => m.item.name.length > 25);
+  const group = kind + ":" + ranked.map((r) => r.item.id).join(",");
+  const { viewport, edges, move } = useChartScroll(group, long);
   const top = ranked[0];
   const gap = ranked.length > 1 ? pointGap(top.score, ranked[1].score) : null;
   const tied = gap === 0;
   const tiedCount = tied
     ? ranked.filter((m) => m.score === top.score).length
     : 1;
-  const active = highlight && ranked.some((m) => m.item.id === highlight);
+  const highlighted = ranked.findIndex((m) => m.item.id === highlight);
+  const active = highlighted >= edges.first && highlighted < edges.end;
+  const tabStop = active
+    ? highlighted
+    : Math.min(edges.first, ranked.length - 1);
   const winner = !top ? "" : modelLabel(top.item, t);
   const missingLabel = (ambiguous: boolean) =>
     ambiguous ? t("未匹配", "Unmatched") : t("未上榜", "Unranked");
@@ -136,21 +185,21 @@ function Chart({
   const noReference = missing.some((m) => m.ambiguous && m.id === baseline)
     ? t("参照未匹配", "Reference unmatched")
     : t("参照未上榜", "Reference unavailable");
-  const rawReason =
-    reference === undefined
-      ? noReference + t("，仅显示原分", " · raw scores")
-      : t("仅有一项成绩，显示原分", "One result · raw score");
+  const allTied = tied && tiedCount === ranked.length;
+  const usingLow = baseline === lowest;
   return (
     <figure
       className={styles.chart}
       data-board={kind}
       data-mode={raw ? "score" : "gap"}
       data-fallback={fallback}
+      data-empty-pair={emptyPair}
       aria-label={title}
     >
       <figcaption>
         {onBoard ? (
           <button
+            ref={heading}
             type="button"
             className={styles.title}
             aria-haspopup="dialog"
@@ -162,8 +211,32 @@ function Chart({
         ) : (
           <b className={styles.title}>{title}</b>
         )}
-        <time dateTime={boards[kind].date}>{boards[kind].date}</time>
-        {top && (edges.left || edges.right) && (
+        {emptyPair && (
+          <span className={styles.anchorHint}>
+            0/{items.length} {t("上榜", "listed")}
+          </span>
+        )}
+        {!raw &&
+          usingLow &&
+          anchor !== undefined &&
+          !allTied &&
+          (edges.right || edges.left) && (
+            <span
+              className={styles.anchorHint}
+              title={t(
+                "分差参照本组最低分",
+                "Gaps above the lowest score in this group",
+              )}
+            >
+              {t("最低 ", "Low ")}
+              {anchor.toFixed(1)}
+            </span>
+          )}
+        <time dateTime={date} title={date} aria-label={date}>
+          <span>{date.slice(0, 5)}</span>
+          {date.slice(5)}
+        </time>
+        {!raw && (edges.left || edges.right) && (
           <span className={styles.controls}>
             <button
               type="button"
@@ -184,16 +257,43 @@ function Chart({
           </span>
         )}
       </figcaption>
-      {!top ? (
-        <p className={styles.empty}>
-          {t("本组模型暂无此榜数据", "No results on this board")}
-        </p>
+      {raw ? (
+        <div className={styles.empty}>
+          {top && (
+            <div className={styles.winner} data-result-only={top.item.id}>
+              <i style={{ backgroundColor: colors.get(top.item.id) }} />
+              <b title={winner}>{top.item.name}</b>
+              <span>#{top.rank}</span>
+              <b>{top.score.toFixed(1)}</b>
+            </div>
+          )}
+          {!emptyPair && (
+            <span>
+              {top
+                ? t("仅 1 项有成绩，暂无可比分差", "Only one score available")
+                : t("本组模型暂无此榜数据", "No results on this board")}
+            </span>
+          )}
+          {chooseBoard && suggestion && (
+            <button
+              type="button"
+              className="plain"
+              onClick={() => {
+                chooseBoard(slot, suggestion.kind);
+                heading.current?.focus({ preventScroll: true });
+              }}
+              data-switch={suggestion.kind}
+            >
+              {t("改看", "See")} {boardTitle(t, suggestion.kind)} ·{" "}
+              {suggestion.hits}/{items.length}
+              <ChevronRight />
+            </button>
+          )}
+        </div>
       ) : (
         <>
           <div className={styles.summary}>
-            {raw ? (
-              <span>{rawReason}</span>
-            ) : tied ? (
+            {tied ? (
               <span>
                 {t(
                   "组内最高 · " + tiedCount + " 项显示同分",
@@ -231,7 +331,7 @@ function Chart({
                   style={{ bottom: i * 25 + "%" }}
                   data-origin={tick === 0}
                 >
-                  {tick > 0 && !raw ? "+" : tick < 0 ? "−" : ""}
+                  {tick > 0 ? "+" : tick < 0 ? "−" : ""}
                   {Math.abs(tick)}
                 </span>
               ))}
@@ -248,7 +348,7 @@ function Chart({
                   gridTemplateColumns: `repeat(${ranked.length},minmax(0,1fr))`,
                 }}
               >
-                {ranked.map(({ item, score, rank }) => {
+                {ranked.map(({ item, score, rank }, index) => {
                   const model = modelLabel(item, t);
                   const color = colors.get(item.id);
                   const point = points(score);
@@ -256,18 +356,20 @@ function Chart({
                   const isReference = baseline === item.id;
                   const delta =
                     anchor === undefined ? "" : difference(score, anchor);
-                  const label = raw
-                    ? score.toFixed(1)
-                    : isReference
-                      ? t("参照", "Ref")
-                      : (!baseline || fallback) && point === 0
-                        ? t("最高", "Top")
-                        : delta;
+                  const label = isReference
+                    ? t("参照", "Ref")
+                    : point !== 0 || allTied
+                      ? delta
+                      : usingLow
+                        ? t("最低", "Low")
+                        : !baseline || fallback
+                          ? t("最高", "Top")
+                          : delta;
                   const description = [
                     model,
-                    "#" + rank,
+                    !item.ambiguous && "#" + rank,
                     score.toFixed(1),
-                    !raw && label,
+                    label,
                   ]
                     .filter(Boolean)
                     .join(" · ");
@@ -278,15 +380,37 @@ function Chart({
                       className={styles.column}
                       data-model={item.id}
                       data-muted={!!active && item.id !== highlight}
-                      data-active={item.id === highlight}
+                      data-active={active && item.id === highlight}
                       data-reference={isReference}
+                      data-anchor={point === 0}
                       aria-pressed={isReference}
-                      onClick={() => onBaseline(item.id)}
-                      onMouseEnter={() => onHighlight(item.id)}
-                      onMouseLeave={() => onHighlight("")}
-                      onFocus={() => onHighlight(item.id)}
+                      tabIndex={index === tabStop ? 0 : -1}
+                      aria-keyshortcuts="ArrowLeft ArrowRight Home End"
+                      onClick={(e) => {
+                        if (e.detail) onHighlight("");
+                        onBaseline(item.id);
+                      }}
+                      onPointerEnter={(e) => {
+                        if (e.pointerType === "mouse") onHighlight(item.id);
+                      }}
+                      onPointerLeave={(e) => {
+                        if (
+                          e.pointerType === "mouse" &&
+                          !e.currentTarget.matches(":focus-visible")
+                        )
+                          onHighlight("");
+                      }}
+                      onFocus={(e) => {
+                        if (e.currentTarget.matches(":focus-visible"))
+                          onHighlight(item.id);
+                      }}
                       onBlur={() => onHighlight("")}
-                      title={description}
+                      title={
+                        description +
+                        (isReference
+                          ? ""
+                          : t(" · 设为分差参照", " · Use as reference"))
+                      }
                       aria-label={
                         description + t("，设为参照", " · Use as reference")
                       }
@@ -316,12 +440,10 @@ function Chart({
                       </span>
                       <span className={styles.caption}>
                         <span className={styles.score}>
-                          {!raw && <b>{score.toFixed(1)}</b>}
-                          <span className={raw ? "" : styles.wideRank}>
-                            #{rank}
-                          </span>
+                          <b>{score.toFixed(1)}</b>
+                          <span className={styles.wideRank}>#{rank}</span>
                         </span>
-                        <span>{model}</span>
+                        <span>{item.name}</span>
                       </span>
                     </button>
                   );
@@ -354,15 +476,23 @@ export function ScoreComparison(props: Props) {
     comparison(props.items, k, props.baseline),
   );
   const scale = sharedAxis(charts[0], charts[1]);
+  const emptyPair = charts.every((chart) => !chart.ranked.length);
+  const options = charts.some((c) => c.raw)
+    ? alternatives(props.items, props.pair)
+    : [];
+  // Put the best alternative on the emptier side, preserving a lone score.
+  const priority = charts[0].ranked.length <= charts[1].ranked.length ? 0 : 1;
   return (
     <div className={styles.comparison}>
       <div className={styles.grid}>
         {([0, 1] as const).map((slot) => (
           <Chart
-            key={slot + "-" + props.pair[slot]}
+            key={slot}
             {...props}
             slot={slot}
+            emptyPair={emptyPair}
             data={charts[slot]}
+            suggestion={options[slot === priority ? 0 : 1]}
             scale={scale}
           />
         ))}

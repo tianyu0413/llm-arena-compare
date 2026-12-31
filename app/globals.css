@@ -287,6 +287,11 @@ header {
   color: var(--sub);
   white-space: nowrap;
 }
+.coverage-note {
+  white-space: normal;
+  line-height: 1.35;
+  padding-block: 6px;
+}
 .current-ref {
   position: relative;
   min-width: 0;
@@ -383,6 +388,7 @@ header {
   line-height: 1.35;
 }
 .identity b {
+  word-break: keep-all;
   font-size: 14px;
   font-weight: 600;
   letter-spacing: -0.18px;

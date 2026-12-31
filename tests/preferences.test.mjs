@@ -112,7 +112,7 @@ test("manual movement respects pinned groups and keeps historical color slots", 
   );
   const before = modelColors(s.colors);
   const changed = removeModels(s, [a, b]);
-  assert.equal(changed.baseline, "");
+  assert.equal(changed.baseline, "low");
   assert.deepEqual(changed.pins, [c]);
   const after = load(serialize(addModels(changed, [b, b])));
   assert.deepEqual(after.watch, [c, d, b]);
@@ -228,7 +228,7 @@ test("sample lists require coverage and cannot replace personal or legacy watchl
   assert.deepEqual(next.watch, dev.ids);
   assert.deepEqual(next.pair, ["coding", "code"]);
   assert.equal(load(serialize(next)).example, true);
-  assert.equal(next.baseline, dev.ids[0]);
+  assert.equal(next.baseline, "low");
   const cleared = removeModels(next, next.watch);
   assert.deepEqual(load(serialize(cleared)).watch, []);
   assert.equal(load(serialize(cleared)).example, false);
@@ -277,4 +277,17 @@ test("Markdown rounds the same way as the chart, CSV keeps original precision", 
   const m = { ...all.get(a), text: { rank: 1, score: 1470.05, change: 1 } };
   assert.match(exportText([m], true), /1470\.1/);
   assert.match(exportText([m], false), /1470\.05/);
+});
+
+test("new local defaults and shares keep low, high and explicit references distinct", () => {
+  assert.equal(start().baseline, "low");
+  assert.equal(load(serialize({ ...start(), baseline: "" })).baseline, "");
+  assert.equal(load(serialize({ ...start(), baseline: a })).baseline, a);
+  assert.equal(removeModels({ ...start(), baseline: b }, [b]).baseline, "low");
+  const page = "https://example.com/";
+  for (const baseline of ["low", "", b]) {
+    const url = new URL(linkFor(page, [a, b], { pair: defaultPair, baseline }));
+    assert.equal(parseShared(url.search, all).baseline, baseline);
+  }
+  assert.equal(parseShared("?board=code&models=lab/a,lab/b", all).baseline, "");
 });

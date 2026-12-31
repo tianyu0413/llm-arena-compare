@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   axis,
+  alternatives,
   sharedAxis,
+  lowest,
+  selectionReference,
   comparison,
   difference,
   displayScore,
@@ -175,4 +178,49 @@ test("align comparable ranges without compressing a close race next to a distant
     sharedAxis(board("text"), comparison(trio.slice(0, 1), "coding")),
     undefined,
   );
+});
+
+test("group minima are local to that board and never count unlisted models as zero", () => {
+  const data = comparison(items, "code", lowest);
+  assert.equal(data.anchor, 1350);
+  assert.equal(data.points(1450), 100);
+  assert.equal(data.points(1350), 0);
+  assert.equal(data.zero, 0);
+  assert.equal(data.missing.length, 1);
+  const text = comparison(items, "text", lowest);
+  assert.deepEqual(
+    text.ranked.map((e) => text.points(e.score)),
+    [25.2, 0, 0],
+  );
+  assert.equal(comparison(items.slice(2), "code", lowest).anchor, undefined);
+  assert.equal(comparison(items.slice(2), "text", lowest).raw, true);
+  assert.equal(selectionReference(["a", "b"], "c"), lowest);
+  assert.equal(selectionReference(["a", "b"], "a", lowest), lowest);
+  assert.equal(selectionReference(["a", "b"], lowest, ""), "");
+  assert.equal(selectionReference(["a", "b"], "a", "c"), "a");
+  assert.equal(selectionReference(["a", "b"], "", "b"), "b");
+});
+test("comparable one-sided gaps can use one scale at adjacent step boundaries", () => {
+  const pair = [
+    { id: "a", text: { score: 1400 }, coding: { score: 1550 } },
+    { id: "b", text: { score: 1380 }, coding: { score: 1525 } },
+  ];
+  const data = pair.map((_, i) =>
+    comparison(pair, i ? "coding" : "text", lowest),
+  );
+  const scale = sharedAxis(...data);
+  assert.ok(scale);
+  assert.equal(scale.zero, 0);
+  assert.ok(scale.position(25) > scale.position(20));
+});
+
+test("empty charts can offer only unshown boards with at least two comparable results", () => {
+  assert.deepEqual(alternatives(items, ["text", "vision"]), [
+    { kind: "coding", hits: 2 },
+    { kind: "code", hits: 2 },
+  ]);
+  assert.deepEqual(alternatives(items.slice(1), ["math", "chinese"]), [
+    { kind: "text", hits: 2 },
+  ]);
+  assert.deepEqual(alternatives(items.slice(0, 1), ["code", "text"]), []);
 });

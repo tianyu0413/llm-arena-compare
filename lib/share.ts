@@ -1,4 +1,4 @@
-import { displayScore } from "./comparison.ts";
+import { displayScore, validReference } from "./comparison.ts";
 import {
   boardTitle,
   isKind,
@@ -27,7 +27,8 @@ export function linkFor(page: string, ids: string[], { pair, baseline }: View) {
   url.hash = "";
   url.searchParams.set("models", ids.join(","));
   url.searchParams.set("boards", pair.join(","));
-  if (baseline && ids.includes(baseline)) url.searchParams.set("ref", baseline);
+  if (baseline && validReference(baseline, ids))
+    url.searchParams.set("ref", baseline);
   return url.href;
 }
 
@@ -47,7 +48,7 @@ export function parseShared(
   return {
     ids,
     pair,
-    baseline: ids.includes(baseline) ? baseline : "",
+    baseline: validReference(baseline, ids) ? baseline : "",
     missing: requested.length - ids.length,
   };
 }
