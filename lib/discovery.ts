@@ -24,13 +24,6 @@ const numbers = (s: string): string[] => s.match(/\d+(?:\.\d+)*/g) ?? [];
 const matchesNumber = (part: string, number: string) =>
   number === part || (!part.includes(".") && number.startsWith(part + "."));
 
-// Only a complete name or route can identify an edition. Search aliases
-// merely narrow the list. Duplicate Arena entries still need a choice.
-export function nameMatches(m: Pick<Item, "name" | "router">, query: string) {
-  const q = fold(query.trim());
-  return q === fold(m.name) || (!!m.router && q === fold(m.router));
-}
-
 export function indexCatalog(all: Catalog) {
   return Array.from(all.values(), (m) => {
     const brand = brands[m.organization],
@@ -50,6 +43,18 @@ export function indexCatalog(all: Catalog) {
       digits: numbers(full + " " + m.organization),
     };
   });
+}
+
+// Resolve against the full catalog. A filter can leave just one result for
+// a family even though the user did not specify a tier or a preview build.
+export function exactMatch(
+  index: ReturnType<typeof indexCatalog>,
+  query: string,
+) {
+  const q = fold(query.trim());
+  if (!q) return;
+  const matches = index.filter(({ full, route }) => full === q || route === q);
+  if (matches.length === 1 && !matches[0].m.ambiguous) return matches[0].m;
 }
 
 function priority(m: Item, order: Order) {

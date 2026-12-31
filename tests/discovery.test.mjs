@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { indexCatalog, discover, nameMatches } from "../lib/discovery.ts";
+import { indexCatalog, discover, exactMatch } from "../lib/discovery.ts";
 import { catalog } from "../lib/watch.ts";
 import { decodeSnapshot } from "../lib/arena.ts";
 import raw from "../data/snapshot.json" with { type: "json" };
@@ -71,14 +71,14 @@ test("joined family aliases find versions, without becoming exact names", () => 
       items.some((m) => m.name === first),
       joined,
     );
-    assert.ok(items.every((m) => !nameMatches(m, joined)));
+    assert.equal(exactMatch(index, joined), undefined);
   }
   assert.equal(search("ChatGPT5.5")[0].name, "GPT-5.5");
   assert.equal(search("Claude4.8")[0].name, "Claude Opus 4.8");
   const base = search("GPT-5.5")[0];
-  assert.ok(nameMatches(base, " ＧＰＴ‑５．５ "));
-  assert.ok(!nameMatches(base, "GPT-5.5 (High)"));
-  assert.ok(!nameMatches(base, "GPT5.5"));
+  assert.equal(exactMatch(index, " ＧＰＴ‑５．５ "), base);
+  assert.notEqual(exactMatch(index, "GPT-5.5 (High)"), base);
+  assert.equal(exactMatch(index, "GPT5.5"), undefined);
 });
 
 test("numbers stay separate from parameter sizes, dates and other versions", () => {
@@ -153,6 +153,11 @@ test("coverage and price filters intersect without hiding records from the catal
 test("all distinct complete names resolve first and every duplicate stays available", () => {
   for (const item of candidates.values()) {
     const list = search(item.name);
+    assert.equal(
+      exactMatch(index, item.name),
+      item.ambiguous ? undefined : item,
+      item.name,
+    );
     if (!item.ambiguous) assert.equal(list[0]?.id, item.id, item.name);
     else
       assert.ok(
@@ -160,8 +165,49 @@ test("all distinct complete names resolve first and every duplicate stays availa
         item.name,
       );
     if (item.router) {
-      assert.ok(nameMatches(item, item.router.toUpperCase()));
+      assert.equal(exactMatch(index, item.router.toUpperCase()), item);
       assert.equal(search(item.router)[0]?.id, item.id, item.router);
     }
   }
+});
+
+test("quick add needs an exact unique edition even when filters hide alternatives", () => {
+  // Fixtures intentionally include a same-name collision across providers.
+  const high = {
+    id: "a/high",
+    name: "Test 7 Mini (High)",
+    organization: "a",
+    router: "a/test-7-high",
+  };
+  const preview = {
+    id: "a/preview",
+    name: "Test 7 Preview",
+    organization: "a",
+  };
+  const other = { ...high, id: "b/high", organization: "b", router: null };
+  const alone = indexCatalog(
+    new Map([
+      [high.id, high],
+      [preview.id, preview],
+    ]),
+  );
+  assert.equal(exactMatch(alone, "Test 7 Mini"), undefined);
+  assert.equal(exactMatch(alone, "Test 7"), undefined);
+  assert.equal(exactMatch(alone, high.name), high);
+  const withCollision = indexCatalog(
+    new Map([
+      [high.id, high],
+      [other.id, other],
+    ]),
+  );
+  assert.equal(exactMatch(withCollision, high.name), undefined);
+  assert.equal(exactMatch(withCollision, high.router), high);
+  assert.equal(exactMatch(withCollision, "   "), undefined);
+  assert.equal(
+    exactMatch(
+      indexCatalog(new Map([[high.id, { ...high, ambiguous: true }]])),
+      high.name,
+    ),
+    undefined,
+  );
 });

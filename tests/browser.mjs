@@ -186,17 +186,32 @@ try {
   await page.waitForFunction(
     () => document.activeElement === document.querySelectorAll(".result")[30],
   );
-  // A provider or family can identify several effort levels. Inspect the
-  // first result on Enter instead of silently saving a variant.
-  await search.fill("ChatGPT5.5");
-  assert.ok((await results.count()) > 1);
-  await search.press("Enter");
-  assert.ok(
-    await results.first().evaluate((b) => b === document.activeElement),
-  );
-  assert.deepEqual(await watch(), saved);
-  await page.keyboard.press("ArrowUp");
-  assert.ok(await search.evaluate((b) => b === document.activeElement));
+  // A partial name may refer to only one available effort or preview.
+  // Inspect the candidate before saving it, even when there is only one.
+  for (const query of ["ChatGPT5.5", "GPT-5.4 Mini", "Qwen3.8-27B"]) {
+    await search.fill(query);
+    if (query === "GPT-5.4 Mini") {
+      assert.equal(await results.count(), 1);
+      assert.match(await results.first().innerText(), /\(High\)/i);
+    } else assert.ok((await results.count()) > 1);
+    await search.press("Enter");
+    assert.ok(
+      await results.first().evaluate((b) => b === document.activeElement),
+    );
+    assert.deepEqual(await watch(), saved);
+    if (query === "GPT-5.4 Mini") {
+      await shot("confirm-edition");
+      const id = await results.first().getAttribute("data-result");
+      await page.keyboard.press("Enter");
+      await page.locator('.result[aria-pressed="true"]').first().waitFor();
+      assert.ok((await watch()).includes(id));
+      await page.keyboard.press("Enter");
+      await page.locator('.result[aria-pressed="false"]').first().waitFor();
+      assert.deepEqual(await watch(), saved);
+    }
+    await page.keyboard.press("ArrowUp");
+    assert.ok(await search.evaluate((b) => b === document.activeElement));
+  }
   const precise = raw.catalog.find(
     (m) =>
       !m.ambiguous && !saved.includes(m.id) && /GLM-5\.3-Flash$/i.test(m.name),

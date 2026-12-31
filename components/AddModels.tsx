@@ -20,7 +20,7 @@ import {
 import {
   discover,
   indexCatalog,
-  nameMatches,
+  exactMatch,
   type Order,
 } from "@/lib/discovery";
 import { Modal } from "./Modal";
@@ -105,15 +105,7 @@ export function AddModels({
     }
     if (e.key === "Enter" && from === -1) {
       e.preventDefault();
-      // A broad family search can match multiple versions or effort levels.
-      // Focus the first result for confirmation unless the choice is clear.
-      const precise = results.length === 1 || nameMatches(first, query);
-      if (
-        query.trim() &&
-        precise &&
-        !first.ambiguous &&
-        !watched.has(first.id)
-      ) {
+      if (exactMatch(index, query)?.id === first.id && !watched.has(first.id)) {
         toggle(first.id);
         input.current?.select();
       } else list.current?.querySelector<HTMLButtonElement>(".result")?.focus();
