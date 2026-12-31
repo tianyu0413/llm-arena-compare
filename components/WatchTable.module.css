@@ -205,7 +205,7 @@
   font-weight: 650;
 }
 .missing {
-  color: var(--muted);
+  color: var(--sub);
 }
 .price {
   gap: 4px;

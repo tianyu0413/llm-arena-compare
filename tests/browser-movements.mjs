@@ -85,6 +85,18 @@ export async function verifyMovements({
   await click("模型明细");
   await page.setViewportSize({ width: 390, height: 844 });
   await changes();
+  // Short labels leave the full rank, board name and release dates available.
+  const textBoard = raw.boards.text;
+  const title = await page.locator('th[data-board-name="text"]').ariaSnapshot();
+  assert.ok(
+    title.includes("综合文本") && title.includes(textBoard.date),
+    title,
+  );
+  if (textBoard.previousDate)
+    assert.ok(title.includes(textBoard.previousDate), title);
+  const cell = shown.first().locator('td[data-kind="text"]');
+  const rank = await cell.getAttribute("data-rank");
+  if (rank) assert.ok((await cell.ariaSnapshot()).includes("#" + rank));
   const open = shown.first().getByRole("button");
   await open.click();
   assert.equal(await open.getAttribute("aria-expanded"), "true");

@@ -230,6 +230,10 @@ dialog textarea {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--tint);
 }
+.search input::placeholder {
+  color: var(--sub);
+  opacity: 1;
+}
 .search input {
   width: 100%;
   min-width: 0;
@@ -554,4 +558,14 @@ dialog textarea {
 .new-list .sample-list button + button {
   border-top: 1px solid var(--line);
   border-radius: 0;
+}
+
+@media (forced-colors: active) {
+  dialog {
+    outline: 1px solid CanvasText;
+  }
+  .search:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }

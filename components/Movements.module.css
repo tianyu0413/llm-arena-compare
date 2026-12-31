@@ -249,14 +249,18 @@
     height: 1px;
     padding: 0;
     clip-path: inset(50%);
+    user-select: none;
     overflow: hidden;
   }
-  .staticName,
+  .staticName {
+    display: none;
+  }
+  /* Keep dates, absolute ranks and long labels in the accessibility tree. */
   .sheet thead .dates,
   .sheet [data-move] .ranks,
   .sheet [data-move] .full,
   .sheet thead .full {
-    display: none;
+    @apply sr-only select-none;
   }
   .sheet [data-move] .short,
   .sheet thead .short {

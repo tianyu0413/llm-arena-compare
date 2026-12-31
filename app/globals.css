@@ -14,11 +14,11 @@
   --bg: #fff;
   --paper: #fff;
   --ink: #152823;
-  --sub: #586d68;
+  --sub: #526862;
   --muted: #72817e;
-  --accent: #007563;
+  --accent: #006f5e;
   --tint: #e5f5ef;
-  --red: #b44537;
+  --red: #aa3c31;
   --line: #dae5e1;
   --row: #edf3f1;
   --wash: #f5f8f7;
@@ -87,6 +87,10 @@ select,
 input[type="checkbox"],
 summary {
   cursor: pointer;
+}
+/* Only the visible version should be copied when selecting a table or date. */
+.sr-only {
+  user-select: none;
 }
 :focus-visible {
   outline: 2px solid var(--accent);
@@ -192,7 +196,7 @@ input[type="checkbox"] {
   flex: none;
   width: 16px;
   height: 16px;
-  border: 1.3px solid #99ada7;
+  border: 1.3px solid var(--muted);
   border-radius: 4px;
   display: inline-grid;
   place-items: center;
@@ -926,5 +930,20 @@ main > .bulk .clear-selection {
   }
   .details-heading .unit {
     font-size: 11px;
+  }
+}
+
+@media (forced-colors: active) {
+  .views [aria-pressed="false"] {
+    border-bottom-style: none;
+    padding-bottom: 2px;
+  }
+  .primary:not(:focus-visible) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  tr[data-active="true"] > th .identity b,
+  tr[data-move][data-active="true"] > th > * {
+    text-decoration: underline;
   }
 }

@@ -78,6 +78,29 @@ export async function verifyHighlights({ browser, base, raw, save }) {
     await page.mouse.move(2, 2);
     await inspect(group[0]);
     assert.deepEqual(await colors(), original);
+    for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ forcedColors: "active", colorScheme });
+      const fills = await bars.evaluateAll((buttons) =>
+        buttons.map((el) => {
+          const bar = el.querySelector("[data-direction]");
+          return [
+            getComputedStyle(bar).backgroundColor,
+            getComputedStyle(el).backgroundColor,
+            el.dataset.active === "true",
+          ];
+        }),
+      );
+      for (const [fill, paper] of fills) assert.notEqual(fill, paper);
+      const active = fills.filter(([, , current]) => current);
+      assert.equal(active.length, 2);
+      assert.equal(active[0][0], active[1][0]);
+      for (const [fill, , current] of fills)
+        assert.equal(fill === active[0][0], current);
+      await save(page, "contrast-" + colorScheme);
+    }
+    await page.setViewportSize({ width: 320, height: 568 });
+    const date = page.locator('figure[data-board="text"] time');
+    assert.ok((await date.ariaSnapshot()).includes(raw.boards.text.date));
     assert.deepEqual(errors, []);
   } finally {
     await page.close();

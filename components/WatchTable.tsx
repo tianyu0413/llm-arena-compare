@@ -131,7 +131,18 @@ function Metric({ m, c, t, pair, boards, exact }: MetricProps) {
   if (n == null)
     return (
       <span className={styles.missing}>
-        {m.ambiguous && pairColumn[c] ? t("未匹配", "No match") : "—"}
+        {m.ambiguous && pairColumn[c] ? (
+          t("未匹配", "No match")
+        ) : (
+          <>
+            <span aria-hidden="true">—</span>
+            <span className="sr-only">
+              {pairColumn[c]
+                ? t("未上榜", "Unranked")
+                : t("暂无数据", "Unavailable")}
+            </span>
+          </>
+        )}
       </span>
     );
   if (c === "tr" || c === "wr") {
@@ -154,9 +165,15 @@ function Metric({ m, c, t, pair, boards, exact }: MetricProps) {
         <span
           className={d ? (d > 0 ? styles.up : styles.down) : styles.neutral}
           title={description}
-          aria-label={description}
         >
-          {d == null ? "—" : d === 0 ? "·" : (d > 0 ? "↑" : "↓") + Math.abs(d)}
+          <span className="sr-only">{description}</span>
+          <span aria-hidden="true">
+            {d == null
+              ? "—"
+              : d === 0
+                ? "·"
+                : (d > 0 ? "↑" : "↓") + Math.abs(d)}
+          </span>
         </span>
       </span>
     );

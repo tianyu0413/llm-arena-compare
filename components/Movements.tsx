@@ -30,8 +30,9 @@ function Dates({ board, t }: { board: Board; t: Lang }) {
   const prior = historySource && previousDate;
   const crossYear = prior && prior.slice(0, 4) !== date.slice(0, 4);
   const stamp = (day: string) => (
-    <time dateTime={day} title={day} aria-label={day}>
-      {day.slice(crossYear ? 2 : 5)}
+    <time dateTime={day} title={day}>
+      <span className="sr-only">{day}</span>
+      <span aria-hidden="true">{day.slice(crossYear ? 2 : 5)}</span>
     </time>
   );
   return (
@@ -78,7 +79,7 @@ function Change({ row, t }: { row: MovementRow; t: Lang }) {
     return (
       <span className={styles.neutral} title={label}>
         <span className={styles.full}>{label}</span>
-        <span className={styles.short} aria-label={label}>
+        <span className={styles.short} aria-hidden="true">
           {change === 0 ? t("平", "=") : rank !== null ? t("缺", "N/A") : "—"}
         </span>
       </span>
@@ -88,9 +89,12 @@ function Change({ row, t }: { row: MovementRow; t: Lang }) {
   const label =
     (up ? t("上升 ", "Up ") : t("下降 ", "Down ")) + Math.abs(change);
   return (
-    <span className={up ? styles.up : styles.down} aria-label={label}>
-      {up ? "↑" : "↓"}
-      {Math.abs(change)}
+    <span className={up ? styles.up : styles.down} title={label}>
+      <span className="sr-only">{label}</span>
+      <span aria-hidden="true">
+        {up ? "↑" : "↓"}
+        {Math.abs(change)}
+      </span>
     </span>
   );
 }
@@ -210,7 +214,7 @@ export function Movements({ items, boards, colors, t }: Props) {
                 <span
                   className={styles.short}
                   title={boardTitle(t, kind)}
-                  aria-label={boardTitle(t, kind)}
+                  aria-hidden="true"
                 >
                   {kind === "code" ? t("网页", "Web") : boardName(t, kind)}
                 </span>

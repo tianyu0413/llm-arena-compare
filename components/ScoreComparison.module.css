@@ -472,7 +472,7 @@ button.title:hover,
   .chart figcaption {
     gap: 3px;
   }
-  .chart figcaption:has(.controls) time span {
+  .chart figcaption:has(.controls) time [aria-hidden] span {
     display: none;
   }
   .title {
@@ -509,5 +509,25 @@ button.title:hover,
   }
   .bar {
     transition: none;
+  }
+}
+
+/* High-contrast modes suppress backgrounds. Use the reader's system ink
+   for geometry and leave the score labels under browser control. */
+@media (forced-colors: active) {
+  .bar,
+  .origin {
+    forced-color-adjust: none;
+    box-shadow: none !important;
+    background-color: CanvasText !important;
+  }
+  .column[data-active="true"] .bar {
+    background-color: Highlight !important;
+  }
+  .column[data-active="true"] .caption {
+    text-decoration: underline;
+  }
+  .label {
+    forced-color-adjust: auto;
   }
 }

@@ -252,9 +252,12 @@ function Chart({
               {anchor.toFixed(1)}
             </span>
           )}
-        <time dateTime={date} title={date} aria-label={date}>
-          <span>{date.slice(0, 5)}</span>
-          {date.slice(5)}
+        <time dateTime={date} title={date}>
+          <span className="sr-only">{date}</span>
+          <span aria-hidden="true">
+            <span>{date.slice(0, 5)}</span>
+            {date.slice(5)}
+          </span>
         </time>
         {!raw && (edges.left || edges.right) && (
           <span className={styles.controls}>
