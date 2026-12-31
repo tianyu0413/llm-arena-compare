@@ -59,6 +59,7 @@ import {
   ManagePanel,
   SourcePanel,
 } from "./SettingsPanels";
+import { LinkedModels } from "./LinkedModels";
 import { ModelDetails } from "./ModelDetails";
 import { useSettings } from "./useSettings";
 import { useSnapshot, type Snapshot } from "./useSnapshot";
@@ -132,7 +133,6 @@ function Workspace({
   );
   const [marked, setMarked] = useState<string[]>([]);
   const [temporaryRef, setTemporaryRef] = useState<string>();
-  const [hover, highlight] = useState("");
   const [panel, open] = useState<Panel>();
   const [notice, notify] = useState<Notice>();
   const [manual, setManual] = useState("");
@@ -155,7 +155,6 @@ function Workspace({
       )
         setTemporaryRef(undefined);
     }
-    if (hover && !shared && !next.watch.includes(hover)) highlight("");
     if (
       (panel === "examples" && !next.example) ||
       (panel === "expired" && !next.unavailable.length) ||
@@ -192,7 +191,6 @@ function Workspace({
       setView({});
       setMarked([]);
       setTemporaryRef(undefined);
-      highlight("");
       open(undefined);
       notify(undefined);
       window.scrollTo({ top: 0, behavior: "instant" });
@@ -284,7 +282,6 @@ function Workspace({
     setQuery(shareQuery(url));
     setLegacy(false);
     setView({});
-    highlight("");
     history.replaceState(history.state, "", url);
   }
   function changeBoard(slot: 0 | 1, k: Kind) {
@@ -376,8 +373,6 @@ function Workspace({
     baseline,
     onBaseline,
     colors,
-    highlight: hover || (selected.length === 1 ? selected[0] : ""),
-    onHighlight: highlight,
   };
   const dialog = { t, close };
   const stale = (!rows.length ? [] : rows.length === 1 ? kinds : pair)
@@ -579,7 +574,11 @@ function Workspace({
             {...(!shared ? { manage: () => open({ item: rows[0] }), add } : {})}
           />
         ) : rows.length ? (
-          <>
+          <LinkedModels
+            key={shared ? query : "personal"}
+            ids={ids}
+            selected={selected}
+          >
             <ScoreComparison
               {...common}
               items={chartItems}
@@ -587,7 +586,6 @@ function Workspace({
               onBoard={(slot) => open({ slot })}
             />
             <ModelDetails
-              key={shared ? "shared" : "personal"}
               actions={
                 selected.length
                   ? {
@@ -647,7 +645,7 @@ function Workspace({
                   }
                 : {})}
             />
-          </>
+          </LinkedModels>
         ) : shared ? (
           <section className="empty">
             <Bookmark />

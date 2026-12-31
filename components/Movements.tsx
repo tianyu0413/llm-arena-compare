@@ -1,3 +1,4 @@
+import { LinkedRow } from "./LinkedModels";
 import { Fragment, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { kinds, type Board, type Kind } from "@/lib/arena";
@@ -17,8 +18,6 @@ type Props = {
   boards: Boards;
   colors: Map<string, string>;
   t: Lang;
-  highlight: string;
-  onHighlight: (id: string) => void;
 };
 const switched = (r: MovementRow) => !!(r.passed.length || r.passedBy.length);
 
@@ -163,14 +162,7 @@ function Opponents({
   );
 }
 
-export function Movements({
-  items,
-  boards,
-  colors,
-  t,
-  highlight,
-  onHighlight,
-}: Props) {
+export function Movements({ items, boards, colors, t }: Props) {
   const [expanded, setExpanded] = useState<string[]>([]);
   const groups = kinds.map((kind) => {
     const board = boards[kind];
@@ -240,15 +232,7 @@ export function Movements({
             );
             return (
               <Fragment key={id}>
-                <tr
-                  data-move={id}
-                  data-active={highlight === id}
-                  data-cross={moved}
-                  onMouseEnter={() => onHighlight(id)}
-                  onMouseLeave={() => onHighlight("")}
-                  onFocus={() => onHighlight(id)}
-                  onBlur={() => onHighlight("")}
-                >
+                <LinkedRow model={id} data-move={id} data-cross={moved}>
                   <th scope="row">
                     {!moved && (
                       <span className={styles.staticName}>{label}</span>
@@ -286,7 +270,7 @@ export function Movements({
                       )}
                     </td>
                   ))}
-                </tr>
+                </LinkedRow>
                 {open && (
                   <tr className={styles.more}>
                     <td colSpan={kinds.length + 1}>

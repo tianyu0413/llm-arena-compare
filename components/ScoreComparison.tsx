@@ -1,3 +1,4 @@
+import { useActiveModel, useHighlight } from "./LinkedModels";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Kind } from "@/lib/arena";
@@ -27,8 +28,6 @@ type Props = {
   colors: Map<string, string>;
   baseline: string;
   onBaseline: (id: string) => void;
-  highlight: string;
-  onHighlight: (id: string) => void;
   onBoard?: (slot: 0 | 1) => void;
   chooseBoard?: (slot: 0 | 1, kind: Kind) => void;
 };
@@ -69,11 +68,28 @@ function useChartScroll(group: string, long: boolean) {
       const slot = parseFloat(
         getComputedStyle(node).getPropertyValue("--slot"),
       );
+      const available = node.getBoundingClientRect().width;
       count = Math.max(1, Math.floor(node.clientWidth / slot));
       node.style.setProperty("--page-size", String(count));
+      // All grid columns have the same width. Measure the layout once per
+      // board, including the case where a short group fills a larger page.
+      const length = node.firstElementChild?.childElementCount || count;
+      const width = available / Math.min(count, length);
+      const packing =
+        width <= 56
+          ? "tiny"
+          : width <= 65
+            ? "small"
+            : width <= 78
+              ? "stack"
+              : undefined;
+      if (node.dataset.packing !== packing) {
+        if (packing) node.dataset.packing = packing;
+        else delete node.dataset.packing;
+      }
       // Keep the same leading model through a rotation. A changed board or
       // comparison group starts at the leaders, a new reference stays put.
-      size = node.getBoundingClientRect().width / count;
+      size = available / count;
       const target = first * size;
       if (Math.abs(target - node.scrollLeft) > 1)
         node.scrollTo({ left: target, behavior: "instant" });
@@ -133,8 +149,6 @@ function Chart({
   slot,
   baseline,
   onBaseline,
-  highlight,
-  onHighlight,
   onBoard,
   chooseBoard,
   suggestion,
@@ -147,6 +161,8 @@ function Chart({
   data: ReturnType<typeof comparison>;
   scale: ReturnType<typeof sharedAxis>;
 }) {
+  const highlight = useActiveModel();
+  const onHighlight = useHighlight();
   const kind = pair[slot];
   const { ranked, missing, anchor, fallback, raw, points } = data;
   const { ticks, position, zero } = scale ?? data;
@@ -343,6 +359,7 @@ function Chart({
             >
               <div
                 className={styles.columns}
+                data-active={active}
                 style={{
                   width: `calc(100% * ${ranked.length} / var(--page-size, ${ranked.length}))`,
                   gridTemplateColumns: `repeat(${ranked.length},minmax(0,1fr))`,
@@ -379,7 +396,6 @@ function Chart({
                       key={item.id}
                       className={styles.column}
                       data-model={item.id}
-                      data-muted={!!active && item.id !== highlight}
                       data-active={active && item.id === highlight}
                       data-reference={isReference}
                       data-anchor={point === 0}

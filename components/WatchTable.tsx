@@ -1,3 +1,4 @@
+import { LinkedRow } from "./LinkedModels";
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowDown,
@@ -36,8 +37,6 @@ type Props = {
   colors: Map<string, string>;
   baseline: string;
   onBaseline: (id: string) => void;
-  highlight: string;
-  onHighlight: (id: string) => void;
   visible: readonly Column[];
   prices?: boolean;
   selected?: string[];
@@ -284,8 +283,6 @@ export function WatchTable({
   pins,
   baseline,
   onBaseline,
-  highlight,
-  onHighlight,
   sort,
   direction,
   onSort,
@@ -471,15 +468,7 @@ export function WatchTable({
               const shared = { boards, pair, t, m };
               return (
                 <Fragment key={m.id}>
-                  <tr
-                    data-id={m.id}
-                    data-active={highlight === m.id}
-                    data-selected={status}
-                    onMouseEnter={() => onHighlight(m.id)}
-                    onMouseLeave={() => onHighlight("")}
-                    onFocus={() => onHighlight(m.id)}
-                    onBlur={() => onHighlight("")}
-                  >
+                  <LinkedRow model={m.id} data-id={m.id} data-selected={status}>
                     {select && (
                       <td className={styles.check}>
                         <label>
@@ -581,7 +570,7 @@ export function WatchTable({
                         </button>
                       </td>
                     )}
-                  </tr>
+                  </LinkedRow>
                   {open && (
                     <tr>
                       <td

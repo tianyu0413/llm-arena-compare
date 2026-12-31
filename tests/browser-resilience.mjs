@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
 import { chromium } from "playwright-core";
+import { verifyHighlights } from "./browser-highlight.mjs";
 import { verifyCalendar } from "./browser-calendar.mjs";
 import { verifyRates } from "./browser-rates.mjs";
 import { verifySticky } from "./browser-sticky.mjs";
@@ -64,6 +66,29 @@ async function checkTransfer() {
   const tag = first.headers.get("etag");
   assert.ok(tag);
   const latest = await first.json();
+  const expected = JSON.parse(
+    readFileSync(new URL("../data/snapshot.json", import.meta.url), "utf8"),
+  );
+  assert.ok(
+    isDeepStrictEqual(latest, expected),
+    "API diverged from the packaged snapshot, including raw score precision",
+  );
+  for (const kind of ["text", "code"]) {
+    const legacy = await (await fetch(api + "/" + kind)).json();
+    const board = expected.boards[kind];
+    assert.equal(legacy.date, board.date);
+    assert.deepEqual(
+      legacy.models.map(({ id, rank, score, ci, votes, change }) => [
+        id,
+        rank,
+        score,
+        ci,
+        votes,
+        change,
+      ]),
+      board.rows.map(([index, ...row]) => [expected.catalog[index].id, ...row]),
+    );
+  }
   const checked = await fetch(api, { headers: { "If-None-Match": tag } });
   assert.equal(checked.status, 304);
   const plain = await fetch(api, {
@@ -377,6 +402,8 @@ try {
   console.log(
     "Selection order, fixed actions, long-list profiles and price matrix passed",
   );
+  await verifyHighlights({ browser, base, raw, save });
+  console.log("Pointer, keyboard and selection highlights passed");
   await verifySticky({ browser, base, raw, save });
   console.log("Long-list headers and sorting passed");
   await verifyRates({ browser, base, raw, save });

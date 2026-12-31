@@ -1,4 +1,4 @@
-import snapshot from "@/data/snapshot.json";
+import { snapshot } from "@/lib/serverSnapshot";
 import { decodeSnapshot, type Kind } from "./arena";
 
 export function getArenaLeaderboard(kind: Kind) {

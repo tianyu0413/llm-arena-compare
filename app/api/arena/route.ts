@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
-import snapshot from "@/data/snapshot.json";
+import { snapshot } from "@/lib/serverSnapshot";
 
-// The bundled feed changes only at build time. Compute both representations
+// Compute both representations of the packaged snapshot
 // once per worker, revalidate on every load, and never cache a user's state.
 export const dynamic = "force-dynamic";
 const json = JSON.stringify(snapshot);

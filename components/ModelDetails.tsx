@@ -1,3 +1,4 @@
+import { useHighlight } from "./LinkedModels";
 import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { Columns3 } from "lucide-react";
 import { nextSort, sorted, type Sort } from "@/lib/preferences";
@@ -37,6 +38,7 @@ function Prices(table: TableProps) {
 }
 
 export function ModelDetails({ showColumns, actions, ...table }: Props) {
+  const onHighlight = useHighlight();
   const [view, choose] = useState<View>("details");
   const [compact, setCompact] = useState(
     () => typeof window !== "undefined" && window.innerWidth <= 872,
@@ -59,17 +61,7 @@ export function ModelDetails({ showColumns, actions, ...table }: Props) {
     observer.observe(header);
     return () => observer.disconnect();
   }, []);
-  const {
-    t,
-    items,
-    selected = [],
-    visible,
-    boards,
-    colors,
-    highlight,
-    onHighlight,
-    sort,
-  } = table;
+  const { t, items, selected = [], visible, boards, colors, sort } = table;
   const focus = selected.length >= 2;
   const shown = compact ? [...narrowColumns(visible, sort)] : visible;
   const priced =
@@ -152,7 +144,7 @@ export function ModelDetails({ showColumns, actions, ...table }: Props) {
       </div>
       {view === "changes" ? (
         <Movements
-          {...{ t, boards, colors, highlight, onHighlight }}
+          {...{ t, boards, colors }}
           items={focus ? items.filter((m) => selected.includes(m.id)) : items}
         />
       ) : view === "prices" ? (
