@@ -1,5 +1,13 @@
 import type { Kind } from "./arena";
-import { brands, isKind, type Catalog, type Item, type Pair } from "./watch.ts";
+import {
+  brands,
+  isKind,
+  rateLabel,
+  type Lang,
+  type Catalog,
+  type Item,
+  type Pair,
+} from "./watch.ts";
 
 export type Order = Kind | "priceInput" | "priceOutput" | "context";
 type Filter = {
@@ -153,4 +161,40 @@ export function discover(
   return matches
     .sort((a, b) => b.exact - a.exact || a.order - b.order)
     .map((r) => r.m);
+}
+
+// A keyboard user can focus a search result without visiting the column
+// legend. Keep the visual value compact and describe its units separately.
+export function resultMetric(m: Item, order: Order, t: Lang) {
+  if (order === "context") {
+    const value = m.context ? Number(m.context).toLocaleString("en-US") : "—";
+    return {
+      value,
+      description: m.context
+        ? t("上下文上限 ", "Context limit ") + value + t(" Token", " tokens")
+        : t("暂无可核实的上下文上限", "No verified context limit"),
+    };
+  }
+  const extra = rateLabel(m, t);
+  const note = extra ? t("，另有", ". ") + extra : "";
+  if (!m.priceInput && !m.priceOutput) {
+    return {
+      value: "—",
+      description: extra
+        ? t("暂无基础价", "Base price unavailable") + note
+        : t("暂无报价", "No price available"),
+    };
+  }
+  const quote = (n: string | null, missing: string) => (n ? "$" + n : missing);
+  const unknown = t("未知", "unavailable");
+  return {
+    value: quote(m.priceInput, "—") + " / " + quote(m.priceOutput, "—"),
+    description:
+      t("基础输入价 ", "Base input ") +
+      quote(m.priceInput, unknown) +
+      t("，输出价 ", ", output ") +
+      quote(m.priceOutput, unknown) +
+      t("，美元 / 百万 Token", ", USD per million tokens") +
+      note,
+  };
 }

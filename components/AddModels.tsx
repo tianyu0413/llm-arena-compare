@@ -19,6 +19,7 @@ import {
 } from "@/lib/watch";
 import {
   discover,
+  resultMetric,
   indexCatalog,
   exactMatch,
   type Order,
@@ -27,7 +28,6 @@ import { Modal } from "./Modal";
 import { Identity } from "./Identity";
 
 const batch = 30;
-const price = (n: string | null) => (n == null ? "—" : "$" + n);
 const extras = ["priceInput", "priceOutput", "context"] as const;
 
 export function AddModels({
@@ -210,20 +210,19 @@ export function AddModels({
           const available = visible.some((k) => m[k])
             ? visible
             : kinds.filter((k) => m[k]);
-          const facts = m.ambiguous
-            ? t("同名条目，按榜单区分", "Same name · separate entry")
-            : available
-                .map((k) => boardName(t, k) + (m[k] ? " #" + m[k]?.rank : " —"))
-                .join(" · ");
-          const pricing = price(m.priceInput) + " / " + price(m.priceOutput);
-          const value =
-            order === "context"
-              ? m.context
-                ? Number(m.context).toLocaleString("en-US")
-                : "—"
-              : m.priceInput || m.priceOutput
-                ? pricing
-                : "—";
+          const provider = brands[m.organization]?.[0] ?? m.organization;
+          const facts = (missing: string) =>
+            m.ambiguous
+              ? t("同名条目，按榜单区分", "Same name · separate entry")
+              : available
+                  .map(
+                    (k) =>
+                      boardName(t, k) +
+                      " " +
+                      (m[k] ? "#" + m[k]?.rank : missing),
+                  )
+                  .join(" · ");
+          const { value, description } = resultMetric(m, order, t);
           const desc = "facts-" + i;
           return (
             <button
@@ -239,16 +238,10 @@ export function AddModels({
               }
               aria-describedby={desc}
             >
-              <Identity
-                m={m}
-                t={t}
-                detail={
-                  <span id={desc}>
-                    {brands[m.organization]?.[0] ?? m.organization} · {facts}
-                    <span className="sr-only"> · {value}</span>
-                  </span>
-                }
-              />
+              <Identity m={m} t={t} detail={provider + " · " + facts("—")} />
+              <span id={desc} hidden>
+                {provider} · {facts(t("未上榜", "unranked"))} · {description}
+              </span>
               <span
                 className="result-value"
                 data-empty={value === "—"}

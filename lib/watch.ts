@@ -174,6 +174,14 @@ export function modelLabel(m: Item, t: Lang) {
     : m.name;
 }
 
+export function rateLabel(item: Item, t: Lang) {
+  if (item.timeRates?.length)
+    return item.priceTiers?.length
+      ? t("分档与分时价格", "Tiered and time-based rates")
+      : t("分时价格", "Time rates");
+  return item.priceTiers?.length ? t("分档价格", "Price tiers") : null;
+}
+
 // Only old bookmarks use punctuation-lossy slugs. Ambiguities never pick
 // the first match, even if one of the candidates has a higher rank.
 export function resolveIds(

@@ -6,13 +6,14 @@ import {
   boardTitle,
   brands,
   modelLabel,
+  rateLabel,
   type Boards,
   type Item,
   type Lang,
   type Pair,
 } from "@/lib/watch";
 import { Identity } from "./Identity";
-import { Pricing, price, rateLabel, RateLink, ProviderNote } from "./Pricing";
+import { Pricing, price, RateLink, ProviderNote } from "./Pricing";
 import { MissingValue } from "./MissingValue";
 import styles from "./SoloProfile.module.css";
 

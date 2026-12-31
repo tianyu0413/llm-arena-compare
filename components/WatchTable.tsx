@@ -21,6 +21,7 @@ import {
   columns,
   labels,
   modelLabel,
+  rateLabel,
   value,
   type Boards,
   type Column,
@@ -31,7 +32,7 @@ import {
 import { kinds } from "@/lib/arena";
 import { displayScore } from "@/lib/comparison";
 import { Identity } from "./Identity";
-import { Pricing, price, ProviderNote, rateLabel, RateLink } from "./Pricing";
+import { Pricing, price, ProviderNote, RateLink } from "./Pricing";
 import { anchorSelection, positionList, revealDetails } from "./listPosition";
 import { MissingValue } from "./MissingValue";
 import styles from "./WatchTable.module.css";

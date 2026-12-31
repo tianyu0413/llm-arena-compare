@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { indexCatalog, discover, exactMatch } from "../lib/discovery.ts";
+import {
+  indexCatalog,
+  discover,
+  exactMatch,
+  resultMetric,
+} from "../lib/discovery.ts";
 import { catalog } from "../lib/watch.ts";
 import { decodeSnapshot } from "../lib/arena.ts";
 import raw from "../data/snapshot.json" with { type: "json" };
@@ -234,4 +239,43 @@ test("digits in a provider label do not select versions or neighboring brands", 
   assert.ok(search("AI2 3.1").every((m) => m.name.includes("3.1")));
   assert.ok(search("01.AI 1.5").every((m) => m.name.includes("1.5")));
   assert.equal(search("AI2 9.98765").length, 0);
+});
+
+test("search distinguishes missing fields, base prices and separate conditions", () => {
+  const zh = (s) => s,
+    en = (_, s) => s;
+  const item = {
+    priceInput: null,
+    priceOutput: null,
+    context: "12345",
+    timeRates: [
+      { utcStart: "01:00", utcEnd: "06:00", priceInput: "1", priceOutput: "2" },
+    ],
+  };
+  assert.deepEqual(resultMetric(item, "priceInput", zh), {
+    value: "—",
+    description: "暂无基础价，另有分时价格",
+  });
+  assert.deepEqual(resultMetric(item, "context", en), {
+    value: "12,345",
+    description: "Context limit 12,345 tokens",
+  });
+  for (const output of [true, false]) {
+    const side = output ? { priceOutput: "3" } : { priceInput: "1" };
+    const result = resultMetric({ ...item, ...side }, "coding", en);
+    assert.equal(result.value, output ? "— / $3" : "$1 / —");
+    assert.match(
+      result.description,
+      output ? /input unavailable/ : /output unavailable/,
+    );
+    assert.match(result.description, /USD per million tokens/);
+  }
+  const mixed = {
+    ...item,
+    priceTiers: [{ minPromptTokens: 100, priceInput: "1", priceOutput: "3" }],
+  };
+  assert.match(
+    resultMetric(mixed, "text", en).description,
+    /Tiered and time-based/,
+  );
 });

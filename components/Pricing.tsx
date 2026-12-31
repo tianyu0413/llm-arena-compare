@@ -1,5 +1,5 @@
 import { ExternalLink } from "lucide-react";
-import type { Item, Lang } from "@/lib/watch";
+import { rateLabel, type Item, type Lang } from "@/lib/watch";
 import { MissingValue } from "./MissingValue";
 import styles from "./Pricing.module.css";
 
@@ -30,14 +30,6 @@ export function RateLink({
       {short ? "OpenRouter" : router} <ExternalLink />
     </a>
   );
-}
-
-export function rateLabel(item: Item, t: Lang) {
-  if (item.timeRates?.length)
-    return item.priceTiers?.length
-      ? t("分档及时段", "Rates")
-      : t("分时价格", "Time rates");
-  return item.priceTiers?.length ? t("分档价格", "Price tiers") : null;
 }
 
 export function rateRows(item: Item, t: Lang, withBase: boolean) {

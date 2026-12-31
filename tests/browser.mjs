@@ -244,6 +244,28 @@ try {
     await results.first().getAttribute("data-result"),
     "openai/gpt-5.5",
   );
+  const resultDescription = async (id) =>
+    page
+      .locator('[data-result="' + id + '"]')
+      .evaluate(
+        (button) =>
+          document.getElementById(button.getAttribute("aria-describedby"))
+            .textContent,
+      );
+  const basic = "openai/gpt-5.5";
+  const high = "openai/gpt-5.5%20(high)";
+  assert.match(
+    await resultDescription(basic),
+    /基础输入价 .*输出价 .*美元 .*百万 Token.*另有分档/,
+  );
+  assert.match(await resultDescription(high), /暂无报价/);
+  const by = page.getByRole("combobox", { name: "结果排序" });
+  await by.selectOption("context");
+  assert.match(await resultDescription(basic), /上下文上限 [\d,]+ Token/);
+  assert.match(await resultDescription(high), /暂无可核实的上下文/);
+  await by.selectOption("code");
+  assert.match(await resultDescription(basic), /WebDev 未上榜/);
+  await by.selectOption("text");
   await check("有报价");
   await check("双榜都有");
   assert.ok((await results.count()) >= 1);
