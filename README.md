@@ -1,34 +1,44 @@
-# LLM Arena Compare v0.2
+# LLM Arena Compare
 
-[简体中文](docs/README.zh-CN.md)
+[简体中文](docs/README.zh-CN.md) · [Data and methodology](docs/data.md#english-summary) · [Checks](docs/validation.md)
 
-A browser-local model watchlist built with Next.js, React, TypeScript and Tailwind. Compare style-controlled Text and **WebDev (web development only)** side by side. Chinese is the default. The header switches language and light, dark or system appearance.
+Follow a small set of AI models across seven Arena boards. The home page shows two score-gap charts and your watchlist. The app runs on Next.js, React, TypeScript and Tailwind. It starts in Simplified Chinese and also supports English, light, dark and system appearance.
 
-## Using the watchlist
+## Read a comparison
 
-- Start with eight examples or remove them all. Search by model, provider or alias and toggle multiple entries in one dialog. The list, pinned rows and column preferences stay in this browser's local storage. Clearing the list persists.
-- Row menus pin or move a model within its group. Click a header to sort, reverse and return to manual order. On narrow screens use the sort menu and tap a model for details. Enable votes under Columns.
-- The home page shows vertical score bars for your watchlist or just the checked models. Colors match across boards. Each board uses its own labelled, zoomed scale. Gaps are in points from the highest visible score. Open Compare to change the reference.
-- Checkboxes are temporary. Compare, share, export CSV, copy Markdown or remove only those rows. Shared URLs open a separate comparison. Explicitly add models to keep them. Links carry IDs, so metrics reflect the recipient's snapshot.
-- Old favorites and `?board=code&models=...` links resolve where the old name slug is unique. Missing or ambiguous IDs are skipped. There is no ten-model limit. No accounts, database or credentials.
+- Start with the sample group, switch examples or clear it. Add models by name, provider, alias or exact OpenRouter route. Press `/`, `Ctrl+K` or `⌘K` to search. Use the arrow keys to inspect the version and effort, then press Enter to add the model. The list stays empty after you clear it.
+- New lists start with **General text** and **Coding**. Select either heading to see coverage and change boards. The other choices are Math, Chinese, Hard prompts, Vision and WebDev. Coding measures preferences on programming questions. WebDev compares generated web experiences. Neither is an execution pass rate.
+- Each plot sorts the group by its score on that board. A model keeps its color across views. The bars start at zero **difference**, initially measured from the lowest score on each board. Pick a bar or change **Compare to** for a different reference. Labels retain the score and official rank. The two scales can differ. Compare gaps within a board. Even the highest displayed score can be a near tie.
+- **All boards** shows leaders and gaps across seven rows, plus input price, output price and context. Two models appear side by side. With three or more, switch between **Leaders** and **Table**. Prices marked with an asterisk have conditions for long prompts or UTC time windows. Open the conditions from the bottom of the comparison. Check input and output separately.
+- Open **Rank changes** to distinguish changes in the whole leaderboard from pairs that switched order in your list. Subtract the current rank from the rank on the comparison date. A positive change means an improvement. A dash indicates missing information. **Data & methods** shows the comparison date, normally the previous release. An asterisk marks a local snapshot that may span more than one release.
 
-## Local development
+## Keep a list, compare a subset
 
-Use Node.js 24 or 22.13+ and npm.
+Adding, pinning and moving models updates the saved watchlist. Sort by a column, reverse the direction and then return to manual order. Configure visible metrics and optional votes. On phones, sorting in **Prices** is temporary. The original order returns in **Details**.
+
+Check a single model to highlight it and open its profile. If its bars are off screen, **Locate** reveals them on each board without moving a chart where the model is already in view. From the second check onward the charts and comparisons use just those picks. The saved watchlist remains intact. Share the selection, export CSV, copy Markdown or remove the checked rows. On narrow screens the extra actions are under **…**. Single-model exports include all seven boards. Multi-model exports cover the two active boards. CSV also keeps the raw scores, confidence intervals, votes, release dates and source.
+
+Preferences and model IDs live in this browser. No account or database is needed. If local storage is blocked the app keeps changes for the current session and displays a warning. Old favorites and `?board=code&models=…` URLs remain supported. The legacy `code` key always means WebDev. An ambiguous old name cannot select an arbitrary release. A missing saved ID can be restored if it returns.
+
+Shared comparisons open separately. The visitor can choose **Add all** to save models. A link contains IDs, board choices and an optional reference. Long groups use a URL fragment. The recipient sees their available snapshot. Share links only with people who should see the named models.
+
+## Run locally
+
+Use Node 24 or Node 22.13+ with npm.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. For production checks run `npm test`, `npm run check` (ESLint and Next.js build including TypeScript), then `npm start`. With that server running, run `npm run test:browser` in another shell. The test uses Playwright Core with a local Chromium executable. Set `CHROMIUM` to override /usr/bin/chromium, `BASE_URL` to override http://127.0.0.1:3000 and optionally `SHOTS` to a screenshot directory outside the repository. Browser assertions use the checked-in release and its example models.
+Open [localhost:3000](http://localhost:3000). See [validation](docs/validation.md) for production builds, the local Chromium suite, optional screenshots and failure tests.
 
-## Snapshot maintenance and attribution
+## Update the data
 
-Run `npm run snapshot` manually when updating the data, then inspect the changes, rerun checks and restart the rebuilt app. On a Node 24 host requiring a configured HTTPS proxy and system trust store, use `node --use-env-proxy --use-system-ca scripts/update.mjs`. No scheduled update is enabled. A daily manual check is sufficient for typical use.
+The app serves a checked-in snapshot at `/api/arena`. The compatibility routes `/api/arena/text` and `/api/arena/code` serve General text and WebDev. The browser validates responses and uses the last good local copy if a refresh fails or would move data backwards. On slow connections a returning visitor with a saved list can see the verified copy while the update is in progress. The initial import of old favorites and shared links waits for the response or fallback. Releases older than seven days are flagged. Open tabs recheck age and announced route expirations at a UTC date change and when resumed.
 
-- [Arena leaderboard dataset](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The script filters latest overall rows for text_style_control and webdev, up to 100 per request. It checks totals, indices, dates, metrics and truncation before replacing data/snapshot.json atomically. Failed refreshes exit nonzero and leave the last good file available. Both API routes (/api/arena/text and /api/arena/code) read the bundled snapshot offline and flag releases older than seven days.
-- Changes use previous rank minus current rank, independently per board. The latest strictly earlier overall publication comes from the full split. A previous valid local release may be used when history is unavailable. Dates are displayed in Data sources. ▲ means improvement, ▼ decline, · unchanged and — missing. The table rounds scores. Confidence bounds remain in API responses and exports.
-- Joins use case-insensitive provider and full model name, preserving version, punctuation and effort. Ambiguous rows receive release-specific IDs and no inferred history or prices. This deliberately limits continuity across renames.
-- [OpenRouter models](https://openrouter.ai/api/v1/models) supply reference USD per million input/output tokens and context in tokens. Only exact vendor/model IDs after explicit provider aliases and space-to-hyphen normalization qualify. Variant routes, free/batch prices and nonpositive or unknown quotes are omitted. These are indicative prices only.
-- Model icons from [LobeHub Icons](https://github.com/lobehub/lobe-icons) under [MIT](public/brands/LICENSE). Source code is [MIT](LICENSE).
+Run `npm run snapshot` manually to refresh from the public sources. Review the diff, run all checks, rebuild and restart the local app. A configured HTTPS proxy on Node 24.5+ can be used with `node --use-env-proxy --use-system-ca scripts/update.mjs`. No credentials or scheduled job are required. The updater checks the dataset revision, publication dates, page positions, row totals, duplicates, valid fields and price catalog completeness before an atomic write.
+
+- [Arena leaderboard dataset](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This project filters published categories, normalizes model identities, calculates within-board gaps and dated rank changes, and attaches separate price data. Arena scores estimate human preferences. The categories overlap and have different samples. The app does not calculate a combined score.
+- [OpenRouter models](https://openrouter.ai/api/v1/models) supply USD per million input and output text tokens and the catalog context limit. The quoted price and the maximum context may come from different providers. An unverified version, effort or route has no quote. Free and batch offers are excluded. [Matching rules and constraints](docs/data.md).
+- Source code is [MIT](LICENSE). Model marks come from [LobeHub Icons](https://github.com/lobehub/lobe-icons) under [MIT](public/brands/LICENSE). [Geist](public/fonts/OFL.txt) is distributed under the SIL Open Font License.

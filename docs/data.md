@@ -39,7 +39,7 @@ Arena 汇总用户成对比较的偏好。[数据卡](https://huggingface.co/dat
 ## 标识、名次和价格
 
 - 用厂商和完整型号生成稳定 ID，只规范大小写及首尾空白。保留版本、日期、加号、推理档位和执行配置。若某榜有相同厂商与型号的多行，逐条隔离，其他榜相同名称的单行也不跨榜合并。本期涉及 Qwen3.8-27B 和 GPT-5.3-Codex (Codex Harness)，共 11 个单榜条目。冲突条目不配价、不计算变化，保留旧版同一发布日期的标识。无法确认身份延续时让旧项过期。
-- 名次变化为上期官方名次减本期官方名次，正数表示上升。只在同一配置、同一类别且双方均能唯一识别时计算。新入榜、歧义或缺少可靠历史均为 `null`，真实未变为 0。正式历史来自 `full`，不可用时可使用本地较旧有效快照，分别标为 `historySource: "full"` 和 `"snapshot"`，显示实际参照日期。
+- 名次变化为同榜对照日的官方名次减本期官方名次，正数表示上升。只在同一配置、同一类别且双方均能唯一识别时计算。新入榜、歧义或缺少可靠历史均为 `null`，真实未变为 0。正式历史来自 `full`，不可用时可使用本地较旧有效快照，分别标为 `historySource: "full"` 和 `"snapshot"`，显示实际对照日期。采用上次有效快照时可能跨越多期。
 - [OpenRouter 公开模型接口](https://openrouter.ai/api/v1/models) 与榜单同批抓取，`fetchedAt` 为整批完成时间。按厂商和型号匹配唯一标准路由。识别明确的厂商别名，保留所有型号限定，排除动态别名、过期路由、批处理与免费变体。仅取文本 `pricing.prompt`、`pricing.completion`，分别乘一百万，单位为美元 / 百万 Token。缺失、非正或异常单价记为未知。
 - `context_length` 仅表示模型目录中的上下文上限。同价端点的上限可能更低。2026-12-31 UTC 核对时，DeepSeek-V3 的目录上限为 163,840 Token，输入和输出参考价分别为 0.2574 和 1.0287 美元 / 百万 Token。[该价对应的 StreamLake 标准端点](https://openrouter.ai/api/v1/models/deepseek/deepseek-chat-v3/endpoints) 标注的上限为 128,000 Token。端点和报价会随时间变化。
 - [OpenRouter 官方 SDK 1.5.292](https://www.npmjs.com/package/@openrouter/sdk/v/1.5.292) 的 `esm/models/publicpricing.d.ts` 和 `pricingoverride.d.ts` 说明，顶层价格适用于默认条件。页面显示的是快照中的参考单价，实际费用还受提供商、时段、缓存和附加服务影响。
@@ -87,7 +87,7 @@ Arena publishes the [leaderboard dataset](https://huggingface.co/datasets/lmaren
 
 General text and coding prompts are the defaults. Math, Chinese, hard prompts, vision and WebDev are optional. Hard prompts cover multiple abilities. WebDev measures web development specifically. Agent IPS and index scores use different methods. The public data card did not establish what the factuality labels measure.
 
-The table above records the 2026-12-31 audit. Each change equals the previous official rank minus the current rank. A dated local fallback is identified separately. Missing or ambiguous data remains unknown. [OpenRouter](https://openrouter.ai/api/v1/models) supplies reference USD per million text tokens, explicit long-input tiers and model context limits. The [reviewed routing table](../data/router-aliases.json) preserves dated releases and checks canonical versions. If multiple Arena identities would share a route or a canonical target, all matching quotes are withheld.
+The table above records the 2026-12-31 audit. Each change equals the rank on the comparison date minus the current rank. The usual comparison is the preceding release. A dated local fallback is marked separately and may span several releases. Missing or ambiguous data remains unknown. [OpenRouter](https://openrouter.ai/api/v1/models) supplies reference USD per million text tokens, explicit long-input tiers and model context limits. The [reviewed routing table](../data/router-aliases.json) preserves dated releases and checks canonical versions. If multiple Arena identities would share a route or a canonical target, all matching quotes are withheld.
 
 The model catalog’s `context_length` is an upper bound. On 2026-12-31 UTC, DeepSeek-V3 listed 163,840 tokens. The [StreamLake endpoint](https://openrouter.ai/api/v1/models/deepseek/deepseek-chat-v3/endpoints) matching the listed input and output rates (USD 0.2574 and 1.0287 per million tokens) reported 128,000. Endpoints and rates can change.
 
