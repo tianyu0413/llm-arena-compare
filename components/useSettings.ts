@@ -18,7 +18,11 @@ function read(key: string) {
   }
 }
 
-export function useSettings(all: Catalog, onSync: (next: Settings) => void) {
+export function useSettings(
+  all: Catalog,
+  fallback: boolean,
+  onSync: (next: Settings) => void,
+) {
   // A storage event can arrive between a render and its effect. Track the
   // origin on the update itself so a remote revision can never echo back.
   const [{ settings, received }, update] = useState(() => ({
@@ -40,7 +44,11 @@ export function useSettings(all: Catalog, onSync: (next: Settings) => void) {
   const [catalog, setCatalog] = useState(all);
   if (catalog !== all) {
     setCatalog(all);
+    // A failed first visit can show an older catalog. Retry the original
+    // bookmark migration after recovery, even if all visible IDs still fit.
+    const migrate = !fallback && !blocked && read(prefix + "watch.v2") === null;
     if (
+      migrate ||
       settings.watch.some((id) => !all.has(id)) ||
       settings.unavailable.some((id) => all.has(id))
     ) {
@@ -48,7 +56,7 @@ export function useSettings(all: Catalog, onSync: (next: Settings) => void) {
         all,
         blocked ? sessionReader(settings, read) : read,
       );
-      update({ settings: next, received: !blocked });
+      update({ settings: next, received: !blocked && !migrate });
       onSync(next);
     }
   }
@@ -67,7 +75,8 @@ export function useSettings(all: Catalog, onSync: (next: Settings) => void) {
   useEffect(() => {
     if (previous.current === settings) return;
     try {
-      if (!received) persistSettings(localStorage, settings, previous.current);
+      if (!received)
+        persistSettings(localStorage, settings, previous.current, fallback);
       previous.current = settings;
       if (blocked) queueMicrotask(() => block(false));
     } catch {
@@ -75,7 +84,7 @@ export function useSettings(all: Catalog, onSync: (next: Settings) => void) {
       previous.current ??= settings;
       if (!blocked) queueMicrotask(() => block(true));
     }
-  }, [settings, blocked, received]);
+  }, [settings, blocked, received, fallback]);
 
   const { theme, language } = settings;
   useEffect(() => {

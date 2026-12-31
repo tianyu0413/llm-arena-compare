@@ -140,7 +140,7 @@ function Workspace({
     settings: s,
     setSettings,
     blocked,
-  } = useSettings(all, (next) => {
+  } = useSettings(all, !!fallback, (next) => {
     // An action in another tab can remove a model while a dialog is open.
     // Never silently point the confirmation at a different selection.
     const remaining =
@@ -397,6 +397,7 @@ function Workspace({
   return (
     <>
       <Header
+        checking={pending && !fallback}
         theme={s.theme}
         t={t}
         open={open}
@@ -468,6 +469,7 @@ function Workspace({
                   {!!ids.length && (
                     <button
                       className="primary"
+                      disabled={pending && !!shared.missing}
                       onClick={() => {
                         include(ids);
                         leave();
@@ -522,8 +524,8 @@ function Workspace({
                   "Older or incomplete response. Keeping the last good snapshot.",
                 )
               : t(
-                  "榜单更新失败，正在使用此浏览器上次保存的快照。",
-                  "Refresh failed. Showing the last snapshot saved in this browser.",
+                  "榜单更新失败，已用本机快照。",
+                  "Refresh failed. Using saved data.",
                 )}
             <button className="plain" disabled={pending} onClick={reload}>
               <RefreshCw />
@@ -556,7 +558,11 @@ function Workspace({
           </p>
         )}
         {!shared && s.unavailable.length > 0 && (
-          <button className="plain expired" onClick={() => open("expired")}>
+          <button
+            className="plain expired"
+            disabled={pending}
+            onClick={() => open("expired")}
+          >
             {t(
               "暂缺 " + s.unavailable.length + " 个历史型号",
               s.unavailable.length === 1

@@ -24,12 +24,8 @@ export function LinkedModels({
   children: ReactNode;
 }) {
   const [hover, highlight] = useState("");
-  const active =
-    hover && ids.includes(hover)
-      ? hover
-      : selected.length === 1
-        ? selected[0]
-        : "";
+  if (hover && !ids.includes(hover)) highlight("");
+  const active = hover || (selected.length === 1 ? selected[0] : "");
   return (
     <SetActiveModel.Provider value={highlight}>
       <ActiveModel.Provider value={active}>{children}</ActiveModel.Provider>

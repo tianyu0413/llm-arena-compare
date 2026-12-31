@@ -28,6 +28,7 @@ const appearance = {
 };
 
 export function Header({
+  checking,
   theme,
   t,
   open,
@@ -35,6 +36,7 @@ export function Header({
 }: {
   theme: Theme;
   t: Lang;
+  checking: boolean;
   open: (panel: "source" | "theme") => void;
   toggleLang: () => void;
 }) {
@@ -44,7 +46,14 @@ export function Header({
       <div className="wrap nav">
         <div className="brand">
           <span />
-          LLM Arena Compare
+          <div>
+            LLM Arena Compare
+            {checking && (
+              <small role="status">
+                {t("本机快照 · 正在检查更新", "Saved data · Checking…")}
+              </small>
+            )}
+          </div>
         </div>
         <div className="tools">
           <button

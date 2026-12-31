@@ -1,7 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { decodeSnapshot } from "@/lib/arena";
 import { regresses } from "@/lib/persistence";
-import { catalog, type Catalog, type Boards } from "@/lib/watch";
+import { shareQuery } from "@/lib/share";
+import {
+  catalog,
+  prefix,
+  readList,
+  type Catalog,
+  type Boards,
+} from "@/lib/watch";
 
 export type Snapshot = {
   boards: Boards;
@@ -42,7 +49,19 @@ async function cacheValid(raw: unknown) {
   }
 }
 
-async function load(signal: AbortSignal): Promise<DatedSnapshot> {
+async function load(
+  signal: AbortSignal,
+  visible: () => DatedSnapshot | undefined,
+): Promise<DatedSnapshot> {
+  // A slow reload may be showing a known-good copy already. Keep it
+  // even if Cache Storage is evicted or cleared while the request is open.
+  async function lastGood() {
+    const saved = await readCache();
+    const current = visible();
+    if (current && (!saved || regresses(saved.boards, current.boards)))
+      return current;
+    return saved;
+  }
   try {
     const r = await fetch(endpoint, { signal });
     if (!r.ok) throw Error("Snapshot unavailable");
@@ -51,7 +70,7 @@ async function load(signal: AbortSignal): Promise<DatedSnapshot> {
     // Compare *after* downloading. Another tab may have accepted a newer
     // response in the meantime. Keep the check and write together if possible.
     async function accept(): Promise<DatedSnapshot> {
-      const last = await readCache();
+      const last = await lastGood();
       if (last && regresses(next.boards, last.boards))
         return { ...last, fallback: "older" };
       if (!signal.aborted) await cacheValid(raw);
@@ -65,7 +84,7 @@ async function load(signal: AbortSignal): Promise<DatedSnapshot> {
     }
     return accept();
   } catch (error) {
-    const last = await readCache();
+    const last = await lastGood();
     if (last) return { ...last, fallback: "error" };
     throw error;
   }
@@ -73,6 +92,7 @@ async function load(signal: AbortSignal): Promise<DatedSnapshot> {
 
 export function useSnapshot() {
   const [snapshot, setSnapshot] = useState<DatedSnapshot>();
+  const current = useEffectEvent(() => snapshot);
   const [error, setError] = useState(false);
   const [attempt, retry] = useState(0);
   const [pending, setPending] = useState(true);
@@ -99,20 +119,47 @@ export function useSnapshot() {
     let disposed = false;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
-    load(controller.signal)
+    // Usually preload has already fetched the feed. Only race a cache read
+    // when the network stalls, and never replace an in-progress edit on retry.
+    let visible = current();
+    const preview = setTimeout(async () => {
+      // A shared list may include a just-released model which would
+      // otherwise be missing from the one-click save action.
+      if (
+        visible ||
+        new URLSearchParams(shareQuery(location.href)).has("models")
+      )
+        return;
+      // Only established lists can be hydrated provisionally. Migrating
+      // legacy slugs against an older catalog might drop a valid favorite.
+      const watch = readList(
+        (key) => localStorage.getItem(key),
+        prefix + "watch.v2",
+      );
+      if (!watch?.every((id) => id.includes("/"))) return;
+      const saved = await readCache();
+      if (disposed || !saved) return;
+      visible = asOf(saved, Date.now());
+      setSnapshot(visible);
+    }, 450);
+    load(controller.signal, () => visible)
       .then((next) => {
         if (!disposed) setSnapshot(asOf(next, Date.now()));
       })
       .catch(() => {
-        if (!disposed) setError(true);
+        if (disposed) return;
+        setError(true);
       })
       .finally(() => {
         clearTimeout(timeout);
+        clearTimeout(preview);
         if (!disposed) setPending(false);
+        disposed = true;
       });
     return () => {
       disposed = true;
       clearTimeout(timeout);
+      clearTimeout(preview);
       controller.abort();
     };
   }, [attempt]);

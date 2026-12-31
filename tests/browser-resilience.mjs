@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import { chromium } from "playwright-core";
 import { verifyHighlights } from "./browser-highlight.mjs";
 import { verifyCalendar } from "./browser-calendar.mjs";
+import { verifyChartRotation } from "./browser-rotation.mjs";
 import { verifyRates } from "./browser-rates.mjs";
 import { verifySticky } from "./browser-sticky.mjs";
 import { verifySelection } from "./browser-selection.mjs";
@@ -233,8 +234,32 @@ async function dormant(raw) {
   assert.equal(await read(page, "baseline"), ids[0]);
   assert.deepEqual(JSON.parse(await read(page, "pins")), [ids[0]]);
   await page.unroute(path);
-  await page.reload();
-  await ready(page);
+  // Deliberately hold the next response. A returning user can work from
+  // the saved copy while a missing model is being checked against the feed.
+  const release = Promise.withResolvers();
+  await page.route(path, async (route) => {
+    await release.promise;
+    await route.fulfill({ json: raw });
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const status = page.locator("header [role=status]");
+  try {
+    await status.waitFor();
+    assert.deepEqual(await names(page), ids.slice(1));
+    assert.ok(await page.locator(".expired").isDisabled());
+    await page.locator("tr[data-id]").first().getByRole("checkbox").check();
+  } finally {
+    release.resolve();
+  }
+  await status.waitFor({ state: "hidden" });
+  await count(page, ids.length);
+  assert.equal(await page.locator("tr[data-id] input:checked").count(), 1);
+  assert.equal(
+    await page
+      .locator("tr[data-id]:has(input:checked)")
+      .getAttribute("data-id"),
+    ids[1],
+  );
   assert.deepEqual(await names(page), ids);
   assert.equal(
     await page.getByLabel("Compare to", { exact: true }).inputValue(),
@@ -404,6 +429,8 @@ try {
   );
   await verifyHighlights({ browser, base, raw, save });
   console.log("Pointer, keyboard and selection highlights passed");
+  await verifyChartRotation({ browser, base, raw, save });
+  console.log("Chart rotation and middle-page anchors passed");
   await verifySticky({ browser, base, raw, save });
   console.log("Long-list headers and sorting passed");
   await verifyRates({ browser, base, raw, save });

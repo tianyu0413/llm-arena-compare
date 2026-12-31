@@ -156,3 +156,28 @@ test("read-only storage preserves pins, order and unsaved session edits on retry
   assert.deepEqual(restore({ ...updated, unavailable: [] }).watch, [a, b, d]);
   assert.deepEqual(writes, []);
 });
+
+test("a failed first load cannot commit a partial migration of old bookmarks", () => {
+  const { load, storage, writes } = fixture({ favorites: ["b", "a"] });
+  const old = load([a, c]);
+  assert.deepEqual(old.watch, [a]);
+  persistSettings(storage, old, undefined, true);
+  assert.deepEqual(writes, []);
+  const edited = { ...old, language: "en" };
+  persistSettings(storage, edited, old, true);
+  assert.deepEqual(writes, [prefix + "language"]);
+  const current = load([a, b, c]);
+  assert.equal(current.language, "en");
+  assert.deepEqual(current.watch, [b, a]);
+  persistSettings(storage, current, edited);
+  assert.deepEqual(JSON.parse(storage.getItem(prefix + "watch.v2")), [b, a]);
+});
+
+test("clearing a provisional watchlist offline deliberately saves an empty list", () => {
+  const { load, storage } = fixture({ favorites: ["b", "a"] });
+  const old = load([a, c]);
+  persistSettings(storage, old, undefined, true);
+  persistSettings(storage, { ...old, watch: [] }, old, true);
+  assert.equal(storage.getItem(prefix + "watch.v2"), "[]");
+  assert.deepEqual(load([a, b, c]).watch, []);
+});

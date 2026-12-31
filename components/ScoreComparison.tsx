@@ -46,9 +46,12 @@ function useChartScroll(group: string, long: boolean) {
     if (!node) return;
     let first = 0,
       count = 0,
+      measured = 0,
       size = 1;
     const inspect = () => {
-      if (!count) return;
+      // The scroll-snap position may change before ResizeObserver runs.
+      // Never measure a new page with the previous column width.
+      if (!count || node.clientWidth !== measured) return;
       first = Math.max(0, Math.round(node.scrollLeft / size));
       const end = first + count;
       const left = node.scrollLeft > 1;
@@ -69,7 +72,8 @@ function useChartScroll(group: string, long: boolean) {
         getComputedStyle(node).getPropertyValue("--slot"),
       );
       const available = node.getBoundingClientRect().width;
-      count = Math.max(1, Math.floor(node.clientWidth / slot));
+      measured = node.clientWidth;
+      count = Math.max(1, Math.floor(measured / slot));
       node.style.setProperty("--page-size", String(count));
       // All grid columns have the same width. Measure the layout once per
       // board, including the case where a short group fills a larger page.

@@ -49,8 +49,14 @@ export function persistSettings(
   storage: StorageKeys,
   next: Settings,
   previous?: Settings,
+  fallback = false,
 ) {
-  const before = previous && serialize(previous);
+  const uninitialized = storage.getItem(prefix + "watch.v2") === null;
+  // Never seed a list from an offline copy. Save deliberate edits while
+  // offline, then finish any pending migration against the next good feed.
+  if (fallback && uninitialized && !previous) return;
+  const before =
+    previous && (!uninitialized || fallback) ? serialize(previous) : undefined;
   const hidden = new Set(next.unavailable);
   const forgot = Boolean(previous?.unavailable.length && !hidden.size);
   for (const [field, encoded] of Object.entries(serialize(next))) {
