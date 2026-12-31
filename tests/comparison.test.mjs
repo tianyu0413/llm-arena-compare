@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   axis,
+  sharedAxis,
   comparison,
   difference,
   displayScore,
@@ -59,13 +60,16 @@ test("score precision agrees with what is visible, including apparent ties", () 
 test("an absent or invalid reference never silently substitutes another model", () => {
   const missing = comparison(items, "code", "c");
   assert.equal(missing.reference, undefined);
-  assert.equal(missing.raw, true);
-  assert.equal(missing.points(1350), 1350);
-  assert.equal(missing.zero, 0);
+  assert.equal(missing.raw, false);
+  assert.equal(missing.fallback, true);
+  assert.equal(missing.anchor, 1450);
+  assert.equal(missing.points(1350), -100);
+  assert.equal(missing.zero, 100);
   assert.deepEqual(missing.missing, [items[2]]);
   const none = comparison(items.slice(2), "code");
   assert.equal(none.ranked.length, 0);
   assert.equal(none.reference, undefined);
+  assert.equal(none.fallback, false);
   const invalid = comparison(
     [...items, { id: "err", code: { score: NaN } }],
     "code",
@@ -78,6 +82,7 @@ test("an absent or invalid reference never silently substitutes another model", 
   assert.equal(invalid.reference, undefined);
   const single = comparison(items.slice(2), "text");
   assert.equal(single.raw, true);
+  assert.equal(single.fallback, false);
   assert.equal(single.points(1400), 1400);
   assert.equal(single.zero, 0);
 });
@@ -120,4 +125,40 @@ test("a shared color registry survives ordering, filtering and additional models
   assert.notEqual(bars("text")[0], bars("code")[0]);
   const extended = modelColors([...registry, "new", "c", "b"]);
   for (const [id, color] of colors) assert.equal(extended.get(id), color);
+});
+test("align comparable ranges without compressing a close race next to a distant outlier", () => {
+  const trio = [
+    {
+      id: "a",
+      text: { score: 1455 },
+      coding: { score: 1510 },
+      code: { score: 1340 },
+    },
+    {
+      id: "b",
+      text: { score: 1465.8 },
+      coding: { score: 1538.8 },
+      code: { score: 1700 },
+    },
+    {
+      id: "c",
+      text: { score: 1437.4 },
+      coding: { score: 1500.5 },
+      code: { score: 1190 },
+    },
+  ];
+  const board = (k) => comparison(trio, k, "a");
+  const common = sharedAxis(board("text"), board("coding"));
+  assert.ok(common);
+  assert.equal(common.zero, 50);
+  assert.ok(common.position(-17.6) > 0 && common.position(28.8) < 100);
+  assert.equal(sharedAxis(board("text"), board("code")), undefined);
+  assert.equal(
+    sharedAxis(board("text"), comparison(trio, "coding", "missing")),
+    undefined,
+  );
+  assert.equal(
+    sharedAxis(board("text"), comparison(trio.slice(0, 1), "coding")),
+    undefined,
+  );
 });

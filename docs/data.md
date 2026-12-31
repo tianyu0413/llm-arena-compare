@@ -41,7 +41,26 @@ Arena 汇总用户成对比较的偏好。[数据卡](https://huggingface.co/dat
 - 用厂商和完整型号生成稳定 ID，只规范大小写及首尾空白。保留版本、日期、加号、推理档位和执行配置。若某榜有相同厂商与型号的多行，逐条隔离，其他榜相同名称的单行也不跨榜合并。本期涉及 Qwen3.8-27B 和 GPT-5.3-Codex (Codex Harness)，共 11 个单榜条目。冲突条目不配价、不计算变化，保留旧版同一发布日期的标识。无法确认身份延续时让旧项过期。
 - 名次变化为上期官方名次减本期官方名次，正数表示上升。只在同一配置、同一类别且双方均能唯一识别时计算。新入榜、歧义或缺少可靠历史均为 `null`，真实未变为 0。正式历史来自 `full`，不可用时可使用本地较旧有效快照，分别标为 `historySource: "full"` 和 `"snapshot"`，显示实际参照日期。
 - [OpenRouter 公开模型接口](https://openrouter.ai/api/v1/models) 与榜单同批抓取，`fetchedAt` 为整批完成时间。按厂商和型号匹配唯一标准路由。识别明确的厂商别名，保留所有型号限定，排除动态别名、过期路由、批处理与免费变体。仅取文本 `pricing.prompt`、`pricing.completion`，分别乘一百万，单位为美元 / 百万 Token。缺失、非正或异常单价记为未知。路由 `context_length` 是模型上下文上限，具体提供商可能更低。
-- 仅把明确给出 `min_prompt_tokens` 的有效阶梯作为长输入参考，日期或时段限定、同阈值冲突、图像、缓存等不混入文本基础价。实际费用还受路由、时段、缓存和附加服务影响。首次核查有 60 个条目具备完整基础价和上下文，7 个有长输入阶梯，均已对照公开接口复核。
+- 仅把明确给出 `min_prompt_tokens` 的有效阶梯作为长输入参考，日期或时段限定、同阈值冲突、图像、缓存等不混入文本基础价。实际费用还受路由、时段、缓存和附加服务影响。例如 MiniMax-M3.1-Flash 的时段价格不作为长输入价格。
+
+### 可核查的路由版本
+
+同厂商、完整型号直接匹配时，保留日期、版本、大小与档位。另有 17 条因日期括号、标点或厂商命名空间不同，按 [逐项核对的映射表](../data/router-aliases.json) 匹配。每条都要求 Arena 厂商与完整型号、OpenRouter 标准 `id` 和实际 `canonical_slug` 同时吻合。表中省略 `canonical` 表示它必须与 `id` 相同。映射只补充价格和上下文，不改变自选 ID 或榜单身份。
+
+- 例如 GPT-4o 的 2024-05-13 与 2024-08-06 两次发布分别匹配带日期的路由。Qwen3.8-Max (0902) 对应 `qwen/qwen3.8-max-0902`，并要求 `canonical_slug` 为 `qwen/qwen3.8-max-20260902`。
+- 更新时若路由已到期、别名的实际版本变动、出现多个候选、或多个 Arena 型号指向同一路由或同一实际版本，相关价格和上下文均回退为未知，榜单记录保留。新增人工映射前应核对服务方、完整型号、版本及档位，再运行回归测试。
+
+2026-12-31 复核时，524 个独立条目中有 77 个具备完整参考价和上下文，分别对应 77 条互异的标准路由及实际版本。其余条目缺报价并不代表免费。以下为同批核对的全部长输入阶梯，单位为美元 / 百万文本 Token，后续变化以实际快照为准。
+
+| 模型 | 基础输入 / 输出 | 输入达到 Token 数 | 阶梯输入 / 输出 |
+| --- | ---: | ---: | ---: |
+| Gemini 3.1 Pro Preview | 2 / 12 | 200,000 | 4 / 18 |
+| Grok 4.3 | 1.25 / 2.5 | 200,000 | 2.5 / 5 |
+| Grok 4.5 | 2 / 6 | 200,000 | 4 / 12 |
+| Qwen3.6-Plus | 0.325 / 1.95 | 256,000 | 1.3 / 3.9 |
+| Qwen3.7-Plus | 0.32 / 1.28 | 256,000 | 0.96 / 3.84 |
+| GPT-5.4 | 2.5 / 15 | 272,000 | 5 / 22.5 |
+| GPT-5.5 | 5 / 30 | 272,000 | 10 / 45 |
 
 ## 手动更新与故障回退
 
@@ -57,6 +76,6 @@ Arena publishes the [leaderboard dataset](https://huggingface.co/datasets/lmaren
 
 General text and coding prompts are the defaults. Math, Chinese, hard prompts, vision and WebDev are optional. Hard prompts cover multiple abilities. WebDev measures web development specifically. Agent IPS and index scores use different methods. The public data card did not establish what the factuality labels measure.
 
-The table above records the 2026-12-31 audit. Each change equals the previous official rank minus the current rank. A dated local fallback is identified separately. Missing or ambiguous data remains unknown. [OpenRouter](https://openrouter.ai/api/v1/models) supplies reference USD per million text tokens, explicit long-input tiers and route context limits. Provider limits and actual billing may vary.
+The table above records the 2026-12-31 audit. Each change equals the previous official rank minus the current rank. A dated local fallback is identified separately. Missing or ambiguous data remains unknown. [OpenRouter](https://openrouter.ai/api/v1/models) supplies reference USD per million text tokens, explicit long-input tiers and route context limits. Provider limits and actual billing may vary. The [reviewed routing table](../data/router-aliases.json) preserves dated releases and checks canonical versions. If multiple Arena identities would share a route or a canonical target, all matching quotes are withheld.
 
 Run `npm run snapshot` and `npm test` manually before rebuilding. The updater checks a single dataset revision, pagination, dates, metrics and the decoded payload before atomically replacing the bundled file. No remote writes or scheduled updates are enabled.

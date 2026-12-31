@@ -75,7 +75,7 @@ const dimensions: Record<
   code: [
     "WebDev",
     "WebDev",
-    "网页开发",
+    "WebDev 网页开发",
     "WebDev",
     "网页开发任务中，用户对生成网页的偏好。",
     "Preferences between generated web experiences.",

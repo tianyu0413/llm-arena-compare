@@ -9,6 +9,25 @@ import {
 
 const kinds = Object.keys(sources);
 
+function clearQuote(model) {
+  model.priceInput = model.priceOutput = model.context = null;
+  delete model.router;
+  delete model.priceTiers;
+}
+
+// Distinct Arena models may converge after spaces become hyphens or when a
+// provider remaps routes. Withhold both quotes, keeping every Arena result.
+function isolateQuotes(catalog, prices) {
+  const targets = new Map(prices.map((m) => [m.id, m.canonical_slug || m.id]));
+  const groups = Map.groupBy(
+    catalog.filter((m) => m.router),
+    (m) => targets.get(m.router) ?? m.router,
+  );
+  for (const rows of groups.values()) {
+    if (rows.length > 1) rows.forEach(clearQuote);
+  }
+}
+
 // A collision on one board makes the matching singleton on another board
 // unsafe to merge. Preserve an existing legacy singleton ID once, if possible.
 function isolateCollisions(boards) {
@@ -31,16 +50,15 @@ function isolateCollisions(boards) {
         retained.add(m.id);
       else m.id += "/" + kind;
       m.ambiguous = true;
-      m.change = m.priceInput = m.priceOutput = m.context = null;
-      delete m.router;
-      delete m.priceTiers;
+      m.change = null;
+      clearQuote(m);
     }
   }
 }
 
 // Keep the model dictionary once. The per-board tuple order is decoded by
 // lib/arena.ts and covered by a round-trip test using the bundled snapshot.
-export function pack(boards, fetchedAt) {
+export function pack(boards, fetchedAt, prices = []) {
   isolateCollisions(boards);
   const catalog = [],
     indices = new Map();
@@ -80,6 +98,7 @@ export function pack(boards, fetchedAt) {
       rows,
     };
   }
+  isolateQuotes(catalog, prices);
   if (!catalog.some((m) => m.priceInput && m.priceOutput))
     throw Error("Missing prices");
   return {
@@ -141,5 +160,5 @@ export async function collect(old = {}, { load = read, query, report } = {}) {
     boards[kind] = b;
     report?.(kind, b.date, b.previousDate, b.historySource, b.models.length);
   }
-  return pack(boards, new Date().toISOString());
+  return pack(boards, new Date().toISOString(), data);
 }

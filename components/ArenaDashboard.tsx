@@ -7,6 +7,7 @@ import {
   Check,
   ChevronDown,
   Clock3,
+  X,
   Columns3,
   Link2,
   Plus,
@@ -268,7 +269,13 @@ function Workspace({
           patch({ language: s.language === "en" ? "zh" : "en" })
         }
       />
-      <main className={"wrap" + (selected.length ? " with-selection" : "")}>
+      <main
+        className={
+          "wrap" +
+          (selected.length ? " with-selection" : "") +
+          (shared ? " shared" : "")
+        }
+      >
         <div className="toolbar" ref={top}>
           <h1>
             {title}
@@ -277,12 +284,29 @@ function Workspace({
           {chartItems.length > 1 && (
             <Reference {...common} items={chartItems} />
           )}
-          <div className="tools">
+          {focus && (
+            <button
+              className="focus-label"
+              onClick={() => select([])}
+              aria-label={t("返回全部模型", "Show all models")}
+            >
+              {t(
+                "对比中 " + selected.length + " 项",
+                "Comparing " + selected.length,
+              )}{" "}
+              <X />
+            </button>
+          )}
+          <div className={shared ? "tools shared-tools" : "tools"}>
             {shared ? (
               <>
-                <button className="plain" onClick={leave}>
+                <button
+                  className="plain back-home"
+                  aria-label={t("我的自选", "My watchlist")}
+                  onClick={leave}
+                >
                   <ArrowLeft />
-                  {t("我的自选", "My watchlist")}
+                  <span>{t("我的自选", "My watchlist")}</span>
                 </button>
                 {!!ids.length && (
                   <button
@@ -300,15 +324,17 @@ function Workspace({
               </>
             ) : (
               <>
-                <button
-                  className="secondary share-all"
-                  onClick={share}
-                  disabled={!chosen.length}
-                  aria-label={t("分享对比", "Share comparison")}
-                >
-                  <Link2 />
-                  <span>{t("分享", "Share")}</span>
-                </button>
+                {!selected.length && (
+                  <button
+                    className="secondary share-all"
+                    onClick={share}
+                    disabled={!chosen.length}
+                    aria-label={t("分享对比", "Share comparison")}
+                  >
+                    <Link2 />
+                    <span>{t("分享", "Share")}</span>
+                  </button>
+                )}
                 <button className="primary" onClick={add}>
                   <Plus />
                   {addLabel}
@@ -367,25 +393,49 @@ function Workspace({
               items={chartItems}
               onBoard={(slot) => open({ slot })}
             />
-            <div className="details-heading">
-              <h2>{t("模型明细", "Model details")}</h2>
-              <span className="hint detail-hint">
-                {t("升降对比上期", "Rank vs prior release")}
-              </span>
-              <span className="hint unit">
-                {t("基础价 · 美元 / 百万 Token", "Base USD / 1M tokens")}
-              </span>
-              {!shared && (
-                <button
-                  className="plain"
-                  aria-label={cols}
-                  onClick={() => open("columns")}
-                >
-                  <Columns3 />
-                  <span>{cols}</span>
-                </button>
-              )}
-            </div>
+            {selected.length ? (
+              <SelectionBar
+                {...{ t, share, download }}
+                count={selected.length}
+                clear={() => select([])}
+                jump={() =>
+                  top.current?.scrollIntoView({
+                    block: "start",
+                    behavior: matchMedia("(prefers-reduced-motion: reduce)")
+                      .matches
+                      ? "instant"
+                      : "smooth",
+                  })
+                }
+                markdown={() =>
+                  copy(
+                    exportText(chosen, true, boards, pair),
+                    t("已复制 Markdown", "Markdown copied"),
+                  )
+                }
+                remove={() => open("remove")}
+              />
+            ) : (
+              <div className="details-heading">
+                <h2>{t("模型明细", "Model details")}</h2>
+                <span className="hint detail-hint">
+                  {t("升降对比上期", "Rank vs prior release")}
+                </span>
+                <span className="hint unit">
+                  {t("基础价 · 美元 / 百万 Token", "Base USD / 1M tokens")}
+                </span>
+                {!shared && (
+                  <button
+                    className="plain"
+                    aria-label={cols}
+                    onClick={() => open("columns")}
+                  >
+                    <Columns3 />
+                    <span>{cols}</span>
+                  </button>
+                )}
+              </div>
+            )}
             <WatchTable
               {...common}
               items={rows}
@@ -472,21 +522,6 @@ function Workspace({
             <ChevronDown />
           </button>
         </footer>
-        {!!selected.length && (
-          <SelectionBar
-            {...{ t, share, download }}
-            count={selected.length}
-            clear={() => select([])}
-            jump={() => top.current?.scrollIntoView({ block: "start" })}
-            markdown={() =>
-              copy(
-                exportText(chosen, true, boards, pair),
-                t("已复制 Markdown", "Markdown copied"),
-              )
-            }
-            remove={() => open("remove")}
-          />
-        )}
       </main>
       {panel === "add" && (
         <AddModels

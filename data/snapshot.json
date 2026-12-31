@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetchedAt": "2026-12-31T18:12:25.989Z",
+  "fetchedAt": "2026-12-31T18:22:50.091Z",
   "dataset": "lmarena-ai/leaderboard-dataset",
   "revision": "8226a72a031d8136aab7123fcb36842d9796a4ca",
   "license": "CC BY 4.0",
@@ -1315,9 +1315,10 @@
       "name": "Mistral Medium 3.5",
       "organization": "mistral",
       "license": "Modified MIT",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "1.5",
+      "priceOutput": "7.5",
+      "context": "262144",
+      "router": "mistralai/mistral-medium-3-5"
     },
     {
       "id": "meta/muse%20glimmer",
@@ -1417,9 +1418,10 @@
       "name": "DeepSeek-R1 (0528)",
       "organization": "deepseek",
       "license": "MIT",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "0.5",
+      "priceOutput": "2.15",
+      "context": "163840",
+      "router": "deepseek/deepseek-r1-0528"
     },
     {
       "id": "mistral/mistral%205%20nano%20(max)",
@@ -1920,9 +1922,10 @@
       "name": "Solar Pro 4",
       "organization": "upstage",
       "license": "Proprietary",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "0.15",
+      "priceOutput": "0.6",
+      "context": "524288",
+      "router": "upstage/solar-pro4"
     },
     {
       "id": "xiaomi/mimo-v2-flash%20(thinking)",
@@ -1965,9 +1968,10 @@
       "name": "Qwen3-30B-A3B-Instruct (2507)",
       "organization": "alibaba",
       "license": "Apache 2.0",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "0.1",
+      "priceOutput": "0.32",
+      "context": "262144",
+      "router": "qwen/qwen3-30b-a3b-instruct-2507"
     },
     {
       "id": "arcee-ai/trinity%20large%20preview",
@@ -2313,9 +2317,10 @@
       "name": "GPT-4o (2024-05-13)",
       "organization": "openai",
       "license": "Proprietary",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "5",
+      "priceOutput": "15",
+      "context": "128000",
+      "router": "openai/gpt-4o-2024-05-13"
     },
     {
       "id": "alibaba/qwen-plus%20(0125)",
@@ -2440,9 +2445,10 @@
       "name": "GPT-4o (2024-08-06)",
       "organization": "openai",
       "license": "Proprietary",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "2.5",
+      "priceOutput": "10",
+      "context": "128000",
+      "router": "openai/gpt-4o-2024-08-06"
     },
     {
       "id": "xai/grok%202%20(2024-08-13)",
@@ -2657,9 +2663,10 @@
       "name": "Llama 3.3 70B Instruct",
       "organization": "meta",
       "license": "Llama-3.3",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "0.59",
+      "priceOutput": "0.79",
+      "context": "131072",
+      "router": "meta-llama/llama-3.3-70b-instruct"
     },
     {
       "id": "alibaba/qwen-max%20(0919)",
@@ -2694,9 +2701,10 @@
       "name": "GPT-4o mini (2024-07-18)",
       "organization": "openai",
       "license": "Proprietary",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "0.15",
+      "priceOutput": "0.6",
+      "context": "128000",
+      "router": "openai/gpt-4o-mini-2024-07-18"
     },
     {
       "id": "alibaba/qwen2.5-plus%20(1127)",
@@ -2857,9 +2865,10 @@
       "name": "Qwen2.5-72B-Instruct",
       "organization": "alibaba",
       "license": "Qwen",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "0.36",
+      "priceOutput": "0.4",
+      "context": "32768",
+      "router": "qwen/qwen-2.5-72b-instruct"
     },
     {
       "id": "mistral/mistral%20small%203.1%2024b%20instruct%20(2503)",
@@ -2893,9 +2902,10 @@
       "name": "Llama 3.1 70B Instruct",
       "organization": "meta",
       "license": "Llama 3.1 Community",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "0.72",
+      "priceOutput": "0.72",
+      "context": "131072",
+      "router": "meta-llama/llama-3.1-70b-instruct"
     },
     {
       "id": "amazon/amazon%20nova%20pro%201.0",
@@ -2911,9 +2921,10 @@
       "name": "Granite 4.2 8B",
       "organization": "ibm",
       "license": "Apache 2.0",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "0.06",
+      "priceOutput": "0.15",
+      "context": "131072",
+      "router": "ibm-granite/granite-4.2-8b"
     },
     {
       "id": "google/gemma%202%2027b%20it",
@@ -3065,9 +3076,10 @@
       "name": "Mistral Small 24B Instruct (2501)",
       "organization": "mistral",
       "license": "Apache 2.0",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "0.05",
+      "priceOutput": "0.08",
+      "context": "32768",
+      "router": "mistralai/mistral-small-24b-instruct-2501"
     },
     {
       "id": "zai/glm-4%20(0520)",
@@ -3092,9 +3104,10 @@
       "name": "Qwen2.5-Coder-32B-Instruct",
       "organization": "alibaba",
       "license": "Apache 2.0",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "0.66",
+      "priceOutput": "1",
+      "context": "32768",
+      "router": "qwen/qwen-2.5-coder-32b-instruct"
     },
     {
       "id": "cohere/aya%20expanse%2032b",
@@ -3191,9 +3204,10 @@
       "name": "Command R (08-2024)",
       "organization": "cohere",
       "license": "CC-BY-NC-4.0",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "0.15",
+      "priceOutput": "0.6",
+      "context": "128000",
+      "router": "cohere/command-r-08-2024"
     },
     {
       "id": "mistral/mistral%20large%20(2402)",
@@ -3380,9 +3394,10 @@
       "name": "Llama 3.1 8B Instruct",
       "organization": "meta",
       "license": "Llama 3.1 Community",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "0.02",
+      "priceOutput": "0.04",
+      "context": "131072",
+      "router": "meta-llama/llama-3.1-8b-instruct"
     },
     {
       "id": "ibm/granite%203.1%208b%20instruct",
@@ -3614,9 +3629,10 @@
       "name": "Llama 3.2 3B Instruct",
       "organization": "meta",
       "license": "Llama 3.2",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "0.05",
+      "priceOutput": "0.33",
+      "context": "131072",
+      "router": "meta-llama/llama-3.2-3b-instruct"
     },
     {
       "id": "nousresearch/nous%20hermes%202%20mixtral%208x7b%20dpo",
@@ -4458,9 +4474,10 @@
       "name": "Qwen3.8-Max (0902)",
       "organization": "alibaba",
       "license": "Proprietary",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "2",
+      "priceOutput": "6",
+      "context": "1000000",
+      "router": "qwen/qwen3.8-max-0902"
     },
     {
       "id": "deepseek/deepseek-v4.1-flash-20261017%20(max)",

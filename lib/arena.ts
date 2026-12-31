@@ -137,6 +137,8 @@ export function decodeSnapshot(
   );
   const catalog = raw.catalog.map(identity);
   check(new Set(catalog.map((m) => m.id)).size === catalog.length);
+  const routes = catalog.filter((m) => m.router).map((m) => m.router);
+  check(new Set(routes).size === routes.length);
   const boards = {} as Record<Kind, Board>;
   const used = new Set<number>();
   for (const kind of kinds) {

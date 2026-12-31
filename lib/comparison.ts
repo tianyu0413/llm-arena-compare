@@ -70,7 +70,7 @@ export function axis(low: number, high: number) {
     : 2;
   const ticks = Array.from({ length: 5 }, (_, i) => (i - below) * step);
   const position = (point: number) => ((point - ticks[0]) / (4 * step)) * 100;
-  return { ticks, position, zero: below * 25 };
+  return { ticks, position, zero: below * 25, step };
 }
 
 export function comparison(items: Item[], kind: Kind, baseline = "") {
@@ -86,9 +86,34 @@ export function comparison(items: Item[], kind: Kind, baseline = "") {
   const reference = baseline
     ? ranked.find((r) => r.item.id === baseline)?.score
     : ranked[0]?.score;
-  const raw = ranked.length < 2 || reference === undefined;
-  const points = (score: number) => (raw ? score : pointGap(score, reference));
+  // Keep the requested reference separate from a visibly labelled fallback.
+  const raw = ranked.length < 2;
+  const fallback = !raw && reference === undefined;
+  const anchor = fallback ? ranked[0].score : reference;
+  const points = (score: number) =>
+    raw || anchor === undefined ? score : pointGap(score, anchor);
   const low = points(ranked.at(-1)?.score ?? 0);
   const high = points(ranked[0]?.score ?? 0);
-  return { ranked, missing, reference, raw, points, ...axis(low, high) };
+  return {
+    ranked,
+    missing,
+    reference,
+    anchor,
+    fallback,
+    raw,
+    points,
+    low,
+    high,
+    ...axis(low, high),
+  };
+}
+
+type Comparison = ReturnType<typeof comparison>;
+
+// A common origin helps scan two related score deltas. Keep separate scales
+// if it would flatten one board, or either board has a different reference.
+export function sharedAxis(a: Comparison, b: Comparison) {
+  if (a.raw || b.raw || a.fallback || b.fallback) return;
+  const combined = axis(Math.min(a.low, b.low), Math.max(a.high, b.high));
+  if (combined.step <= Math.min(a.step, b.step) * 1.5) return combined;
 }

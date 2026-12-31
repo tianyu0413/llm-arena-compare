@@ -12,6 +12,7 @@ import {
   labels,
   boardMeaning,
   boardTitle,
+  boardName,
   modelLabel,
   initialColumns,
   type Boards,
@@ -65,9 +66,6 @@ export function BoardPanel({
             >
               <span>
                 <b>{boardTitle(t, k)}</b>
-                {k === "code" && (
-                  <span className="light-text">{t(" · WebDev", "")}</span>
-                )}
                 {boards[k].stale && (
                   <small className="warning">
                     {t("超过 7 天", "Over 7 days old")}
@@ -250,7 +248,7 @@ export function SourcePanel({ boards, t, close }: Common & { boards: Boards }) {
               key={k}
               title={b.config + " / " + b.category}
             >
-              <b>{boardTitle(t, k)}</b>
+              <b>{boardName(t, k)}</b>
               <span className={b.stale ? "warning" : ""}>{b.date}</span>
               <span>
                 {b.previousDate ?? "—"}
@@ -285,8 +283,8 @@ export function SourcePanel({ boards, t, close }: Common & { boards: Boards }) {
         </a>{" "}
         ·{" "}
         {t(
-          "基础价为每百万 Token 的美元参考价。长输入、缓存与路由可能改变费用。上下文为路由报告的 Token 上限。",
-          "Base prices are in USD per million tokens. Long prompts, caching and routing can change costs. Context is the route’s reported token limit.",
+          "基础价为每百万 Token 的美元参考价。长输入、时段、缓存与路由可能改变费用。上下文为路由报告的 Token 上限。",
+          "Base prices are in USD per million tokens. Long prompts, time, caching and routing can change costs. Context is the route’s reported token limit.",
         )}
       </p>
       <small>

@@ -12,6 +12,7 @@ import {
 } from "../scripts/source.mjs";
 import { collect, localBoard } from "../scripts/snapshot.mjs";
 import sources from "../data/boards.json" with { type: "json" };
+import aliases from "../data/router-aliases.json" with { type: "json" };
 
 const date = "2025-01-08";
 const earlier = "2025-01-02";
@@ -304,4 +305,103 @@ test("bundled snapshot is complete, unambiguous per board and independently usab
   }
   assert.equal(boards.code.config, "webdev");
   assert.equal(boards.coding.category, "coding");
+});
+
+test("reviewed paid routes require the full dated name, provider and canonical version", () => {
+  const seen = new Set();
+  for (const [label, route] of Object.entries(aliases)) {
+    const [organization, model_name] = label.split("/");
+    const m = { organization, model_name };
+    const exact = {
+      ...quote,
+      id: route.id,
+      canonical_slug: route.canonical ?? route.id,
+    };
+    assert.ok(!seen.has(exact.canonical_slug));
+    seen.add(exact.canonical_slug);
+    assert.equal(reference(m, [exact]).router, route.id);
+    assert.deepEqual(
+      reference(m, [
+        { ...exact, canonical_slug: exact.canonical_slug + "-next" },
+      ]),
+      {},
+    );
+    assert.deepEqual(reference(m, [{ ...exact, id: route.id + ":batch" }]), {});
+    assert.deepEqual(reference(m, [{ ...exact, id: route.id + ":free" }]), {});
+    assert.deepEqual(
+      reference({ ...m, model_name: model_name + " (High)" }, [exact]),
+      {},
+    );
+    assert.deepEqual(reference({ ...m, organization: "other" }, [exact]), {});
+  }
+  const gpt = { organization: "openai", model_name: "GPT-4o (2024-05-13)" };
+  const old = {
+    ...quote,
+    id: "openai/gpt-4o-2024-05-13",
+    canonical_slug: "openai/gpt-4o-2024-05-13",
+  };
+  const other = {
+    ...quote,
+    id: "openai/gpt-4o-2024-08-06",
+    canonical_slug: "openai/gpt-4o-2024-08-06",
+  };
+  assert.deepEqual(reference(gpt, [other]), {});
+  assert.deepEqual(
+    reference(gpt, [old, { ...quote, id: "openai/gpt-4o-(2024-05-13)" }]),
+    {},
+  );
+  assert.deepEqual(
+    reference(gpt, [
+      { ...old, architecture: { output_modalities: ["image"] } },
+    ]),
+    {},
+  );
+});
+
+test("distinct Arena IDs sharing a standard route or canonical target all lose prices, never scores", async () => {
+  for (const collision of ["same route", "same canonical"]) {
+    const sources = makeSource((page, _, params) => {
+      if (params.length === 1) return;
+      const first = page.rows[0];
+      page.rows.push({
+        ...first,
+        row_idx: 202,
+        row: {
+          ...first.row,
+          rank: 3,
+          model_name: collision === "same route" ? "Alpha-1+" : "Beta",
+        },
+      });
+      page.num_rows_total++;
+    });
+    const common = {
+      ...quote,
+      canonical_slug: "lab/alpha",
+      pricing: {
+        ...quote.pricing,
+        overrides: [{ min_prompt_tokens: 100, prompt: "0.01" }],
+      },
+    };
+    sources.load = async () => ({
+      data: [
+        common,
+        { ...common, id: "lab/beta" },
+        { ...quote, id: "lab/alpha-1" },
+      ],
+    });
+    const snapshot = await collect({}, sources);
+    const { models } = decodeSnapshot(snapshot).text;
+    assert.equal(models.length, 3);
+    assert.equal(models[1].router, "lab/alpha-1");
+    for (const m of [models[0], models[2]]) {
+      assert.equal(m.router, undefined);
+      assert.equal(m.context, null);
+      assert.equal(m.priceInput, null);
+      assert.equal(m.priceOutput, null);
+      assert.equal(m.priceTiers, undefined);
+      assert.equal(m.score, row.rating);
+    }
+    snapshot.catalog[0].router = "lab/alpha-1";
+    assert.throws(() => decodeSnapshot(snapshot), /Invalid Arena snapshot/);
+  }
 });

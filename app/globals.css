@@ -2,6 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: Geist;
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(/fonts/geist-latin.woff2) format("woff2");
+}
 :root {
   color-scheme: light;
   --bg: #fff;
@@ -42,7 +49,8 @@ body {
   background: var(--bg);
   color: var(--ink);
   font:
-    14px/1.5 -apple-system,
+    14px/1.5 Geist,
+    -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
     "Helvetica Neue",
@@ -102,10 +110,11 @@ h2 {
   letter-spacing: -0.025em;
 }
 h1 {
+  white-space: nowrap;
   display: flex;
   align-items: baseline;
   gap: 10px;
-  font-size: 26px;
+  font-size: 24px;
 }
 h1 span {
   font-size: 16px;
@@ -230,7 +239,7 @@ header {
   border-bottom: 1px solid var(--line);
 }
 .nav {
-  height: 61px;
+  height: 57px;
   justify-content: space-between;
 }
 .brand {
@@ -265,7 +274,7 @@ header {
 }
 .toolbar {
   gap: 28px;
-  padding: 24px 0 20px;
+  padding: 18px 0 16px;
   scroll-margin-top: 8px;
 }
 .toolbar .tools,
@@ -289,8 +298,10 @@ header {
 }
 .current-ref b {
   font-weight: 565;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 .current-ref svg {
   width: 15px;
@@ -329,10 +340,10 @@ header {
 }
 .details-heading {
   gap: 12px;
-  padding: 15px 0 10px;
+  padding: 10px 0 7px;
 }
 .details-heading .plain {
-  margin-right: -8px;
+  padding-inline: 5px 0;
   min-height: 31px;
 }
 .details-heading .hint {
@@ -390,15 +401,48 @@ footer {
 }
 footer button.plain {
   font-size: 12px;
-  margin-right: -8px;
-}
-.with-selection {
-  padding-bottom: calc(86px + env(safe-area-inset-bottom));
+  padding-inline: 5px 0;
 }
 html:has(.with-selection) {
-  scroll-padding-bottom: 100px;
+  scroll-padding-top: 62px;
 }
-.bulk,
+.bulk {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg);
+  gap: 8px;
+  padding: 7px 0;
+  min-height: 50px;
+  border-bottom: 1px solid var(--line);
+}
+.bulk .plain:first-child {
+  color: var(--accent);
+  font-weight: 600;
+}
+.bulk .primary {
+  margin-right: auto;
+}
+.bulk .plain:hover {
+  background: var(--row);
+}
+.reference {
+  min-width: 0;
+}
+.focus-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  gap: 4px;
+  padding: 5px 7px;
+  background: var(--tint);
+  border-radius: 5px;
+  white-space: nowrap;
+}
+.focus-label svg {
+  width: 14px;
+  height: 14px;
+}
 .toast {
   position: fixed;
   z-index: 3;
@@ -430,9 +474,7 @@ html:has(.with-selection) {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.with-selection ~ .toast {
-  bottom: calc(90px + env(safe-area-inset-bottom));
-}
+
 .empty,
 .state {
   display: flex;
@@ -486,6 +528,9 @@ html:has(.with-selection) {
   .toolbar {
     gap: 16px;
   }
+  .with-selection .reference {
+    max-width: 25%;
+  }
   .reference {
     max-width: 39%;
   }
@@ -495,7 +540,7 @@ html:has(.with-selection) {
     width: calc(100% - 32px);
   }
   .nav {
-    height: 54px;
+    height: 50px;
   }
   .brand {
     font-size: 16px;
@@ -527,9 +572,10 @@ html:has(.with-selection) {
   }
   .toolbar {
     flex-wrap: wrap;
-    padding: 16px 0 10px;
+    padding: 12px 0 6px;
     gap: 5px;
   }
+
   .toolbar .tools {
     gap: 7px;
   }
@@ -538,6 +584,13 @@ html:has(.with-selection) {
     gap: 4px;
     min-height: 35px;
   }
+  .focus-label {
+    order: 2;
+    margin-left: auto;
+  }
+  .with-selection .reference {
+    max-width: calc(100% - 112px);
+  }
   .reference {
     order: 1;
     gap: 2px;
@@ -545,7 +598,7 @@ html:has(.with-selection) {
     font-size: 12px;
   }
   .details-heading {
-    padding: 11px 0 7px;
+    padding: 7px 0 5px;
     gap: 9px;
   }
   .details-heading h2 {
@@ -578,9 +631,8 @@ html:has(.with-selection) {
     padding-left: 0;
   }
   .bulk {
-    padding: 6px;
+    padding: 4px 0;
     gap: 3px;
-    bottom: calc(12px + env(safe-area-inset-bottom));
   }
   .bulk .plain span {
     display: none;
@@ -589,6 +641,20 @@ html:has(.with-selection) {
     padding: 0 9px;
     min-height: 38px;
     font-size: 12px;
+  }
+}
+@media (max-width: 550px) {
+  .toolbar .shared-tools .back-home span {
+    display: none;
+  }
+  .toolbar .shared-tools .back-home {
+    padding-inline: 6px;
+  }
+  .shared h1 {
+    font-size: 18px;
+  }
+  .toolbar .reference {
+    flex-basis: 100%;
   }
 }
 @media (max-width: 365px) {
@@ -613,7 +679,7 @@ html:has(.with-selection) {
   }
   .bulk {
     gap: 1px;
-    padding: 4px;
+    padding: 3px 0;
   }
   .bulk button {
     padding-inline: 7px;

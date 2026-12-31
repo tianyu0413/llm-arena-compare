@@ -145,7 +145,7 @@ dialog p {
 }
 .source-grid {
   display: grid;
-  grid-template-columns: auto auto auto auto;
+  grid-template-columns: minmax(0, 1.1fr) max-content max-content max-content;
   gap: 7px 12px;
   align-items: center;
   padding: 14px;
@@ -169,6 +169,7 @@ dialog p {
 }
 .source-grid b {
   font-weight: 550;
+  overflow-wrap: anywhere;
 }
 dialog textarea {
   min-height: 175px;

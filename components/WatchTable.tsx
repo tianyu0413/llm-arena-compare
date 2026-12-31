@@ -134,6 +134,7 @@ type DetailProps = Pick<
 > & {
   m: Item;
   comparable: boolean;
+  narrow: Set<Column>;
 };
 function Details({
   boards,
@@ -144,8 +145,12 @@ function Details({
   baseline,
   onBaseline,
   comparable,
+  narrow,
 }: DetailProps) {
   const names = labels(t, pair);
+  const details = columns.filter(
+    (c) => !m.priceTiers?.length || (c !== "priceInput" && c !== "priceOutput"),
+  );
   return (
     <div className={styles.detail}>
       <div className={styles.meta}>
@@ -173,8 +178,16 @@ function Details({
         )}
       </div>
       <dl className={styles.metrics}>
-        {columns.map((c) => (
-          <div key={c} data-shown={visible.includes(c) && c !== "context"}>
+        {details.map((c) => (
+          <div
+            key={c}
+            data-shown={visible.includes(c) && c !== "context"}
+            data-compact={
+              c !== "context" &&
+              visible.includes(c) &&
+              (narrow.has(c) || narrow.has(pairColumn[c] ?? c))
+            }
+          >
             <dt>{names[c]}</dt>
             <dd>
               <Metric {...{ m, c, t, pair, boards }} exact />
@@ -453,11 +466,13 @@ export function WatchTable({
                           ) : (
                             metric
                           )}
-                          {second && visible.includes(second) && (
-                            <span className={styles.secondary}>
-                              <Metric {...shared} c={second} />
-                            </span>
-                          )}
+                          {second &&
+                            visible.includes(second) &&
+                            value(m, second, pair) != null && (
+                              <span className={styles.secondary}>
+                                <Metric {...shared} c={second} />
+                              </span>
+                            )}
                         </td>
                       );
                     })}
@@ -487,7 +502,7 @@ export function WatchTable({
                       >
                         <Details
                           {...shared}
-                          {...{ visible, baseline, onBaseline }}
+                          {...{ visible, baseline, onBaseline, narrow }}
                           comparable={canCompare}
                         />
                       </td>

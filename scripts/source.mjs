@@ -1,4 +1,5 @@
 import sources from "../data/boards.json" with { type: "json" };
+import aliases from "../data/router-aliases.json" with { type: "json" };
 
 export const dataset = "lmarena-ai/leaderboard-dataset";
 export const routerUrl = "https://openrouter.ai/api/v1/models";
@@ -187,11 +188,22 @@ function tiers(overrides) {
 export function reference(row, models) {
   const org = row.organization.toLowerCase(),
     name = row.model_name.toLowerCase().replaceAll(" ", "-");
-  const id = (vendors[org] ?? org) + "/" + name;
-  if (/[:~]|\b(batch|free|latest)\b/i.test(id)) return {};
-  const matches = models.filter((m) => m.id === id);
+  const standard = (vendors[org] ?? org) + "/" + name;
+  // Reviewed route spellings are exact, including version and release tags.
+  // A renamed alias, new direct alternative or canonical drift needs review.
+  const alias = aliases[org + "/" + row.model_name];
+  const matches = models.filter(
+    (m) => m.id === standard || (alias && m.id === alias.id),
+  );
   if (matches.length !== 1) return {};
-  const model = matches[0];
+  const model = matches[0],
+    id = model.id;
+  if (/[:~]|\b(batch|free|latest)\b/i.test(id)) return {};
+  if (
+    alias &&
+    (id !== alias.id || model.canonical_slug !== (alias.canonical ?? alias.id))
+  )
+    return {};
   if (
     model.architecture?.output_modalities &&
     !model.architecture.output_modalities.includes("text")

@@ -1,0 +1,194 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  loadSettings,
+  moved,
+  removeModels,
+  addModels,
+  sorted,
+  serialize,
+  nextSort,
+  replaceBoard,
+} from "../lib/preferences.ts";
+import { linkFor, parseShared, exportText, asPair } from "../lib/share.ts";
+import {
+  prefix,
+  defaultPair,
+  legacyPair,
+  labels,
+  modelLabel,
+  resolveIds,
+} from "../lib/watch.ts";
+import { modelColors } from "../lib/comparison.ts";
+const zh = (s) => s;
+const [a, b, c, d] = ["lab/a", "lab/b%20%2B", "lab/c", "lab/d"];
+const all = new Map([
+  [
+    a,
+    {
+      id: a,
+      name: "A",
+      text: { rank: 4, score: 1470.24, change: 2 },
+      priceInput: "0.5",
+      priceOutput: "1",
+    },
+  ],
+  [
+    b,
+    {
+      id: b,
+      name: "B +",
+      text: { rank: 2, score: 1490.07, change: -1 },
+      coding: { score: 1430, rank: 3 },
+      priceInput: null,
+      priceOutput: null,
+    },
+  ],
+  [
+    c,
+    {
+      id: c,
+      name: "C",
+      coding: { rank: 2, score: 1450.44 },
+      priceInput: "3.1",
+      priceOutput: "4",
+    },
+  ],
+  [
+    d,
+    {
+      id: d,
+      name: "D",
+      text: { rank: 1, score: 1527.83 },
+      priceInput: "2",
+      priceOutput: "5",
+    },
+  ],
+]);
+const load = (entries = {}) =>
+  loadSettings(all, (k) => entries[k.substr(prefix.length)] ?? null);
+const start = () => load({ "watch.v2": JSON.stringify([a, b, c, d]) });
+test("empty, temporarily missing and corrupt storage are distinct", () => {
+  assert.deepEqual(load({ "watch.v2": "[]", favorites: '["a"]' }).watch, []);
+  const old = load({
+    "watch.v2": '["lab/a","lab/old","old-slug"]',
+    pins: '["lab/old"]',
+    baseline: "lab/old",
+  });
+  assert.deepEqual(old.watch, [a]);
+  assert.deepEqual(old.pins, []);
+  assert.equal(old.baseline, "");
+  assert.deepEqual(JSON.parse(serialize(old)["watch.v2"]), [a, "lab/old"]);
+  const broken = load({
+    "watch.v2": "---",
+    favorites: '["a",false,3]',
+    boards: '["text","text"]',
+    language: "?",
+    columns: "null",
+  });
+  assert.deepEqual(broken.watch, [a]);
+  assert.equal(broken.language, "zh");
+  assert.deepEqual(broken.pair, defaultPair);
+});
+test("preserve a legacy custom WebDev column and reject unknown board keys", () => {
+  const s = load({ columns: '["wv","ts","wrong"]' });
+  assert.deepEqual(s.pair, legacyPair);
+  assert.equal(labels(zh, s.pair).wv, "WebDev票数");
+  assert.deepEqual(s.visible, ["ts", "wv"]);
+  assert.equal(asPair(["text", "__proto__"]), undefined);
+  assert.deepEqual(replaceBoard(defaultPair, 0, "coding"), ["coding", "text"]);
+  assert.deepEqual(replaceBoard(defaultPair, 1, "code"), ["text", "code"]);
+});
+test("manual movement respects pinned groups and keeps historical color slots", () => {
+  const s = { ...start(), pins: [a, c] };
+  assert.deepEqual(moved(s, a, 1), [c, b, a, d]);
+  assert.equal(moved(s, a, -1), undefined);
+  assert.equal(moved(s, b, -1), undefined);
+  assert.deepEqual(
+    sorted([...all.values()], s.pins, s.pair).map((m) => m.id),
+    [a, c, b, d],
+  );
+  const before = modelColors(s.colors);
+  const changed = removeModels(s, [a, b]);
+  assert.equal(changed.baseline, "");
+  assert.deepEqual(changed.pins, [c]);
+  const after = load(serialize(addModels(changed, [b, b])));
+  assert.deepEqual(after.watch, [c, d, b]);
+  assert.deepEqual(modelColors(after.colors), before);
+});
+test("sort in both directions with missing values last, then restore manual order", () => {
+  const items = [...all.values()];
+  const price = nextSort("priceInput");
+  assert.deepEqual(
+    sorted(items, [], defaultPair, price).map((m) => m.id),
+    [a, d, c, b],
+  );
+  const reverse = nextSort("priceInput", price);
+  assert.deepEqual(
+    sorted(items, [], defaultPair, reverse).map((m) => m.id),
+    [c, d, a, b],
+  );
+  assert.equal(nextSort("priceInput", reverse), undefined);
+  assert.deepEqual(
+    sorted(items, [], defaultPair, nextSort("ws")).map((m) => m.id),
+    [c, b, a, d],
+  );
+  assert.deepEqual(
+    sorted(items, [], defaultPair, nextSort("tr")).map((m) => m.id),
+    [d, b, a, c],
+  );
+});
+test("share only requested IDs and their view, preserving encoded punctuation and excluding private URL fields", () => {
+  const view = { pair: ["coding", "math"], baseline: b };
+  const url = new URL(
+    linkFor(
+      "https://example.test/compare?private=secret#private",
+      [a, b],
+      view,
+    ),
+  );
+  assert.ok(!url.href.includes("private"));
+  assert.equal(url.pathname, "/compare");
+  assert.deepEqual(parseShared(url.search, all), {
+    ids: [a, b],
+    missing: 0,
+    ...view,
+  });
+  const old = parseShared("?board=code&models=expired," + a, all);
+  assert.deepEqual(old.pair, legacyPair);
+  assert.equal(old.missing, 1);
+  assert.equal(
+    parseShared("?models=lab/a&boards=text,text&ref=lab/d", all).baseline,
+    "",
+  );
+  assert.equal(parseShared("?board=text", all), undefined);
+});
+test("a catalog conflict can be shared by exact ID but cannot silently match a legacy slug", () => {
+  const special = {
+    id: "org/test/code",
+    name: "Test",
+    ambiguous: true,
+    code: { rank: 43 },
+  };
+  const cats = new Map([[special.id, special]]);
+  assert.equal(modelLabel(special, zh), "Test · WebDev #43");
+  assert.deepEqual(resolveIds(cats, ["test"]), []);
+  assert.deepEqual(resolveIds(cats, [special.id]), [special.id]);
+});
+test("CSV quotes formula-like text while preserving numeric movement, Markdown delimits only requested boards", () => {
+  const model = {
+    ...all.get(b),
+    name: ' =X("a")|\\Y',
+    organization: "@provider",
+  };
+  const csv = exportText([model], false, undefined, defaultPair);
+  assert.match(csv, /"' =X\(""a""\)/);
+  assert.match(csv, /"'@provider"/);
+  assert.ok(csv.includes('"-1"'));
+  assert.match(csv, /Coding score/);
+  assert.doesNotMatch(csv, /WebDev score/);
+  const md = exportText([model], true, undefined, defaultPair);
+  assert.match(md, /\\\|\\\\Y/);
+  assert.match(md, /CC BY 4.0/);
+  assert.match(md, /—/);
+});

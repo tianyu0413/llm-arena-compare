@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { comparison, difference, pointGap } from "@/lib/comparison";
+import { comparison, difference, pointGap, sharedAxis } from "@/lib/comparison";
 import {
   boardTitle,
   modelLabel,
@@ -22,14 +22,13 @@ type Props = {
   highlight: string;
   onHighlight: (id: string) => void;
   onBoard?: (slot: 0 | 1) => void;
-  expanded?: boolean;
 };
 
 // Scroll the plot, leaving the axis and the board summary fixed.
-function useChartScroll(hasRows: boolean) {
+function useChartScroll(hasRows: boolean, long: boolean) {
   const viewport = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ left: false, right: false });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = viewport.current;
     if (!node || !hasRows) return;
     const inspect = () => {
@@ -39,7 +38,21 @@ function useChartScroll(hasRows: boolean) {
         prev.left === left && prev.right === right ? prev : { left, right },
       );
     };
-    const observer = new ResizeObserver(inspect);
+    const fit = () => {
+      const slot = parseFloat(
+        getComputedStyle(node).getPropertyValue("--slot"),
+      );
+      const count = Math.max(1, Math.floor(node.clientWidth / slot));
+      node.style.setProperty("--page-size", String(count));
+      // A rotation can change both the viewport and the item width while
+      // the old scroll offset still points into the middle of a column.
+      const size = node.getBoundingClientRect().width / count;
+      const target = size && Math.round(node.scrollLeft / size) * size;
+      if (Math.abs(target - node.scrollLeft) > 1)
+        node.scrollTo({ left: target, behavior: "instant" });
+      inspect();
+    };
+    const observer = new ResizeObserver(fit);
     observer.observe(node);
     if (node.firstElementChild) observer.observe(node.firstElementChild);
     node.addEventListener("scroll", inspect);
@@ -47,16 +60,36 @@ function useChartScroll(hasRows: boolean) {
       observer.disconnect();
       node.removeEventListener("scroll", inspect);
     };
-  }, [hasRows]);
+  }, [hasRows, long]);
   function move(direction: number) {
     const node = viewport.current;
-    if (node) node.scrollBy({ left: direction * node.clientWidth * 0.82 });
+    if (node) node.scrollBy({ left: direction * node.clientWidth });
   }
   return { viewport, edges, move };
 }
 
+function navigate(event: KeyboardEvent<HTMLDivElement>) {
+  const focused = event.target;
+  if (!(focused instanceof HTMLButtonElement)) return;
+  const destination =
+    event.key === "ArrowRight"
+      ? focused.nextElementSibling
+      : event.key === "ArrowLeft"
+        ? focused.previousElementSibling
+        : event.key === "Home"
+          ? focused.parentElement?.firstElementChild
+          : event.key === "End"
+            ? focused.parentElement?.lastElementChild
+            : null;
+  if (destination instanceof HTMLButtonElement) {
+    event.preventDefault();
+    destination.focus();
+  }
+}
+
 function Chart({
-  items,
+  data,
+  scale,
   t,
   boards,
   colors,
@@ -67,12 +100,17 @@ function Chart({
   highlight,
   onHighlight,
   onBoard,
-}: Props & { slot: 0 | 1 }) {
+}: Props & {
+  slot: 0 | 1;
+  data: ReturnType<typeof comparison>;
+  scale: ReturnType<typeof sharedAxis>;
+}) {
   const kind = pair[slot];
-  const { ranked, missing, reference, raw, points, ticks, position, zero } =
-    comparison(items, kind, baseline);
+  const { ranked, missing, reference, anchor, fallback, raw, points } = data;
+  const { ticks, position, zero } = scale ?? data;
   const title = boardTitle(t, kind);
-  const { viewport, edges, move } = useChartScroll(ranked.length > 0);
+  const long = ranked.some((m) => modelLabel(m.item, t).length > 25);
+  const { viewport, edges, move } = useChartScroll(ranked.length > 0, long);
   const top = ranked[0];
   const gap = ranked.length > 1 ? pointGap(top.score, ranked[1].score) : null;
   const tied = gap === 0;
@@ -91,6 +129,7 @@ function Chart({
       className={styles.chart}
       data-board={kind}
       data-mode={raw ? "score" : "gap"}
+      data-fallback={fallback}
       aria-label={title}
     >
       <figcaption>
@@ -161,12 +200,16 @@ function Chart({
               </span>
             )}
             {tied && <b>{top.score.toFixed(1)}</b>}
+            {fallback && (
+              <span className={styles.fallback}>
+                {t(
+                  "参照未上榜 · 与本组最高分比较",
+                  "Reference unavailable · gaps to the highest score here",
+                )}
+              </span>
+            )}
           </div>
-          <div
-            className={styles.frame}
-            data-down={zero !== 0}
-            data-long={ranked.some((m) => modelLabel(m.item, t).length > 25)}
-          >
+          <div className={styles.frame} data-down={zero !== 0} data-long={long}>
             <div className={styles.scale} aria-hidden="true">
               {ticks.map((tick, i) => (
                 <span
@@ -179,11 +222,15 @@ function Chart({
                 </span>
               ))}
             </div>
-            <div ref={viewport} className={styles.viewport}>
+            <div
+              ref={viewport}
+              className={styles.viewport}
+              onKeyDown={navigate}
+            >
               <div
                 className={styles.columns}
                 style={{
-                  minWidth: `calc(${ranked.length} * var(--slot))`,
+                  width: `calc(100% * ${ranked.length} / var(--page-size, ${ranked.length}))`,
                   gridTemplateColumns: `repeat(${ranked.length},minmax(0,1fr))`,
                 }}
               >
@@ -194,12 +241,12 @@ function Chart({
                   const y = position(point);
                   const isReference = baseline === item.id;
                   const delta =
-                    reference === undefined ? "" : difference(score, reference);
+                    anchor === undefined ? "" : difference(score, anchor);
                   const label = raw
                     ? score.toFixed(1)
                     : isReference
                       ? t("参照", "Ref")
-                      : !baseline && point === 0
+                      : (!baseline || fallback) && point === 0
                         ? t("最高", "Top")
                         : delta;
                   const description = [
@@ -292,11 +339,21 @@ function Chart({
 }
 
 export function ScoreComparison(props: Props) {
+  const charts = props.pair.map((k) =>
+    comparison(props.items, k, props.baseline),
+  );
+  const scale = sharedAxis(charts[0], charts[1]);
   return (
     <div className={styles.comparison}>
       <div className={styles.grid}>
         {([0, 1] as const).map((slot) => (
-          <Chart key={slot + "-" + props.pair[slot]} {...props} slot={slot} />
+          <Chart
+            key={slot + "-" + props.pair[slot]}
+            {...props}
+            slot={slot}
+            data={charts[slot]}
+            scale={scale}
+          />
         ))}
       </div>
     </div>
