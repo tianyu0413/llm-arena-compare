@@ -1,48 +1,54 @@
 import type { Item } from "./watch";
 import type { Kind } from "./arena";
 
-// Each board has its own rating scale. Fit the entire confidence interval,
-// leaving space at both ends even if every selected model has the same score.
+// Allocate once per watchlist, before sorting, selection or board-specific filtering.
+const palette = [
+  "#15998b",
+  "#e47b50",
+  "#5081df",
+  "#8664cf",
+  "#d85986",
+  "#d69a32",
+  "#419dc4",
+  "#6aa34c",
+  "#a56446",
+  "#5969ae",
+  "#a94eb1",
+  "#47836c",
+];
+export function modelColors(ids: string[]) {
+  return new Map(
+    [...new Set(ids)].map((id, i) => [
+      id,
+      palette[i] ?? `hsl(${(i * 137.508) % 360} 56% ${46 + (i % 3) * 7}%)`,
+    ]),
+  );
+}
+
 export function comparison(items: Item[], kind: Kind, baseline = "") {
   const ranked = items
     .flatMap((item) => {
       const model = item[kind];
-      if (!model) return [];
-      const [lo, hi] = model.ci.split("–").map(Number);
-      const score = model.score;
-      const range = Number.isFinite(lo) && Number.isFinite(hi) && lo <= hi;
-      return [
-        {
-          item,
-          score,
-          ci: model.ci,
-          low: range ? Math.min(score, lo) : score,
-          high: range ? Math.max(score, hi) : score,
-        },
-      ];
+      return model ? [{ item, score: model.score }] : [];
     })
     .sort((a, b) => b.score - a.score);
   const missing = items.filter((m) => !m[kind]);
   const reference = baseline
     ? ranked.find((r) => r.item.id === baseline)?.score
     : ranked[0]?.score;
-  const min = ranked.length ? Math.min(...ranked.map((r) => r.low)) : 0;
-  const max = ranked.length ? Math.max(...ranked.map((r) => r.high)) : 0;
-  const span = Math.max(20, (max - min) * 1.12);
-  const unit = 10 ** Math.floor(Math.log10(span / 4));
+  const min = ranked.at(-1)?.score ?? 0;
+  const max = ranked[0]?.score ?? 0;
+  // Fit four labelled intervals. Keep some height under the shortest column
+  // and avoid magnifying a near tie into a large visual difference.
+  const target = Math.max(20, (max - min) / 2.45);
+  const unit = 10 ** Math.floor(Math.log10(target));
   const step =
     [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]
       .map((n) => n * unit)
-      .find((n) => n * 4 >= span) ?? 10 * unit;
-  const center = (min + max) / 2;
-  // Prefer rounded tick labels without cropping either end of the plot.
-  const start =
-    [step, Math.max(1, Math.floor(step / 2)), 5, 1]
-      .map((unit) => Math.round(center / unit) * unit - 2 * step)
-      .find((left) => left < min && left + 4 * step > max) ??
-    Math.floor(center - 2 * step);
-  const ticks = Array.from({ length: 5 }, (_, i) => start + i * step);
-  const position = (x: number) => (100 * (x - start)) / (4 * step);
+      .find((n) => n >= target) ?? 10 * unit;
+  const floor = Math.max(0, Math.floor(min / step - 0.5) * step);
+  const ticks = Array.from({ length: 5 }, (_, i) => floor + i * step);
+  const position = (x: number) => (100 * (x - floor)) / (4 * step);
   return { ranked, missing, reference, position, ticks };
 }
 

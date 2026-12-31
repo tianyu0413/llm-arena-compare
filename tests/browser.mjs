@@ -71,6 +71,32 @@ try {
       .locator(".sheet")
       .evaluate((x) => [x.scrollWidth, x.clientWidth]),
   );
+  const home = page.locator("main figure");
+  const bars = async (area) =>
+    area.locator("[data-model]").evaluateAll((nodes) =>
+      nodes.map((el) => ({
+        id: el.dataset.model,
+        color: el.firstElementChild.firstElementChild.style.backgroundColor,
+        height:
+          el.firstElementChild.firstElementChild.getBoundingClientRect().height,
+      })),
+    );
+  const textBars = await bars(home.first());
+  const webBars = await bars(home.last());
+  assert.equal(await home.count(), 2);
+  assert.equal(textBars.length, 8);
+  assert.equal(new Set(textBars.map((x) => x.color)).size, 8);
+  for (const list of [textBars, webBars]) {
+    assert.ok(
+      list.every(
+        (bar, index) =>
+          bar.height > 0 && (!index || bar.height <= list[index - 1].height),
+      ),
+    );
+    for (const bar of list)
+      assert.equal(textBars.find((x) => x.id === bar.id).color, bar.color);
+  }
+  assert.doesNotMatch(await page.locator("main").innerText(), /置信区间/);
   await shot("desktop");
   await page.emulateMedia({ colorScheme: "dark" });
   await page.locator("html.dark").waitFor();
@@ -113,11 +139,19 @@ try {
   await button("文本票数").waitFor();
   await check("GPT-5.4");
   await check("Claude Opus 4.6");
+  const chosen = await bars(home.first());
+  assert.equal(chosen.length, 2);
+  for (const bar of chosen)
+    assert.equal(bar.color, textBars.find((x) => x.id === bar.id).color);
   await click("对比");
   const chart = page.locator("dialog figure");
   assert.equal(await chart.count(), 2);
   assert.ok((await chart.first().innerText()).includes("−" + gaps[0]));
   assert.ok((await chart.last().innerText()).includes("−" + gaps[1]));
+  assert.deepEqual(
+    (await bars(chart.first())).map((x) => x.color),
+    chosen.map((x) => x.color),
+  );
   await shot("compare");
   const baseline = page.locator("dialog select");
   await baseline.selectOption({ label: "GPT-5.4" });
@@ -176,6 +210,10 @@ try {
   await click("浅色");
   await rows.first().locator(".row-name").click();
   await shot("mobile");
+  await click("GPT-5.4");
+  assert.equal(await home.locator('[data-muted="false"]').count(), 2);
+  await click("GPT-5.4");
+  assert.equal(await home.locator('[data-muted="true"]').count(), 0);
   await page.getByLabel("排序", { exact: true }).selectOption("tr");
   await click("反转排序");
   await page.getByLabel("排序", { exact: true }).selectOption("");

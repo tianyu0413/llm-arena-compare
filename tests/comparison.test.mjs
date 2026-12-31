@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { comparison, difference } from "../lib/comparison.ts";
+import { comparison, difference, modelColors } from "../lib/comparison.ts";
 
 const items = [
   {
@@ -32,7 +32,7 @@ test("rank and calculate gaps within each board, preserving ties", () => {
   );
   assert.equal(comparison(items, "code", "c").reference, undefined);
 });
-test("show no invented scores when missing and fit confidence bands in the plot", () => {
+test("show no invented scores when missing and fit scores in the plot", () => {
   const absent = comparison(items.slice(2), "code");
   assert.equal(absent.ranked.length, 0);
   assert.equal(absent.reference, undefined);
@@ -45,11 +45,22 @@ test("show no invented scores when missing and fit confidence bands in the plot"
     assert.equal(position(ticks[0]), 0);
     assert.equal(position(ticks.at(-1)), 100);
     for (const r of ranked) {
-      assert.ok(position(r.low) > 0 && position(r.high) < 100);
-      assert.ok(
-        position(r.low) <= position(r.score) &&
-          position(r.score) <= position(r.high),
-      );
+      assert.ok(position(r.score) > 0 && position(r.score) < 100);
     }
   }
+});
+test("use distinct colors across both boards regardless of display order or filtering", () => {
+  const colors = modelColors([
+    "a",
+    "b",
+    "c",
+    "a",
+    ...Array.from({ length: 30 }, (_, i) => "model" + i),
+  ]);
+  assert.equal(colors.size, 33);
+  assert.equal(new Set(colors.values()).size, 33);
+  const bars = (kind) =>
+    comparison(items, kind).ranked.map(({ item }) => colors.get(item.id));
+  assert.equal(bars("text")[0], bars("code")[1]);
+  assert.notEqual(bars("text")[0], bars("code")[0]);
 });

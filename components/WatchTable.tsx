@@ -68,11 +68,7 @@ function Metric({ m, c }: { m: Item; c: Column }) {
     );
   }
   if (c === "ts" || c === "ws")
-    return (
-      <span title={"CI " + b?.ci} className="score">
-        {Math.round(n)}
-      </span>
-    );
+    return <span className="score">{Math.round(n)}</span>;
   if (c === "context")
     return (
       <span title={n.toLocaleString("en-US")}>

@@ -122,8 +122,6 @@ export const columns = [
   "context",
   "tv",
   "wv",
-  "tc",
-  "wc",
 ] as const;
 export type Column = (typeof columns)[number];
 export function labels(t: Lang): Record<Column, string> {
@@ -137,8 +135,6 @@ export function labels(t: Lang): Record<Column, string> {
     context: t("上下文", "Context"),
     tv: t("文本票数", "Text votes"),
     wv: t("WebDev 票数", "WebDev votes"),
-    tc: t("文本置信区间", "Text CI"),
-    wc: t("WebDev 置信区间", "WebDev CI"),
   };
 }
 export function value(m: Item, c: Column) {
@@ -153,9 +149,6 @@ export function value(m: Item, c: Column) {
     case "tv":
     case "wv":
       return board?.votes;
-    case "tc":
-    case "wc":
-      return board?.ci;
     default:
       return m[c] === null ? null : Number(m[c]);
   }

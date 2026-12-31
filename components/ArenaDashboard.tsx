@@ -42,6 +42,7 @@ import {
 } from "@/lib/watch";
 import { WatchTable, Identity } from "./WatchTable";
 import { Modal } from "./Modal";
+import { modelColors } from "@/lib/comparison";
 import { ScoreComparison } from "./ScoreComparison";
 
 const initial = columns.slice(0, 7);
@@ -203,6 +204,7 @@ export function ArenaDashboard() {
     panel === "add"
       ? Array.from(all.values()).filter((m) => matches(m, q))
       : [];
+  const colors = modelColors([...watch, ...shared]);
   const chosen = find(panel === "shared" ? shared : selected);
   const close = () => {
     if (panel === "shared") {
@@ -365,23 +367,30 @@ export function ArenaDashboard() {
           </p>
         )}
         {items.length ? (
-          <WatchTable
-            items={items}
-            t={t}
-            visible={visible}
-            selected={selected}
-            select={select}
-            pins={pins}
-            sort={sort}
-            direction={direction}
-            onSort={order}
-            reset={() => sortBy(undefined)}
-            reverse={() => dir(-direction)}
-            manage={(m) => {
-              manage(m);
-              open("manage");
-            }}
-          />
+          <>
+            <ScoreComparison
+              items={selected.length ? find(selected) : items}
+              colors={colors}
+              t={t}
+            />
+            <WatchTable
+              items={items}
+              t={t}
+              visible={visible}
+              selected={selected}
+              select={select}
+              pins={pins}
+              sort={sort}
+              direction={direction}
+              onSort={order}
+              reset={() => sortBy(undefined)}
+              reverse={() => dir(-direction)}
+              manage={(m) => {
+                manage(m);
+                open("manage");
+              }}
+            />
+          </>
         ) : (
           <div className="empty">
             <Bookmark />
@@ -606,7 +615,7 @@ export function ArenaDashboard() {
         >
           {chosen.length ? (
             <>
-              <ScoreComparison items={chosen} t={t} boards={boards} />
+              <ScoreComparison items={chosen} t={t} colors={colors} expanded />
               <details className="comparison-details">
                 <summary>
                   {t("查看排名、价格与详细数据", "Ranks, pricing and details")}
