@@ -48,15 +48,16 @@ Arena 汇总用户成对比较的偏好。[数据卡](https://huggingface.co/dat
 
 ### 可核查的路由版本
 
-同厂商、完整型号直接匹配时，保留日期、版本、大小与档位。另有 33 条因日期括号、标点、词序或厂商命名空间不同，按 [逐项核对的映射表](../data/router-aliases.json) 匹配。每条都要求 Arena 厂商与完整型号、OpenRouter 标准 `id` 和实际 `canonical_slug` 同时吻合。表中省略 `canonical` 表示它必须与 `id` 相同。若表中有 `hf`，还要匹配 OpenRouter 的 `hugging_face_id`。映射只补充价格和上下文，不改变自选 ID 或榜单身份。
+同厂商、完整型号直接匹配时，保留日期、版本、大小与档位。另有 39 条因日期括号、标点、词序或厂商命名空间不同，按 [逐项核对的映射表](../data/router-aliases.json) 匹配。每条都要求 Arena 厂商与完整型号、OpenRouter 标准 `id` 和实际 `canonical_slug` 同时吻合。表中省略 `canonical` 表示它必须与 `id` 相同。若表中有 `hf`，还要匹配 OpenRouter 的 `hugging_face_id`。映射只补充价格和上下文，不改变自选 ID 或榜单身份。
 
 - 例如 GPT-4o 的 2024-05-13 与 2024-08-06 两次发布分别匹配带日期的路由。Qwen3.8-Max (0902) 对应 `qwen/qwen3.8-max-0902`，并要求 `canonical_slug` 为 `qwen/qwen3.8-max-20260902`。
 - 对于没有日期的路由名，日期从实际版本核对。例如 [GPT-4.1 mini](https://openrouter.ai/api/v1/models/openai/gpt-4.1-mini-2025-04-14/endpoints) 必须指向 2025-04-14 版，[Claude Sonnet 4.5](https://openrouter.ai/api/v1/models/anthropic/claude-4.5-sonnet-20250929/endpoints) 必须指向 20250929 版。仅匹配无额外推理档位的对应条目。Claude Opus 4.5 在两边的日期不同，未配价。
-- [Qwen3 Coder](https://openrouter.ai/api/v1/models/qwen/qwen3-coder-480b-a35b-07-25/endpoints) 和 Qwen3 235B Instruct 以及 DeepSeek-V3、V3 (0324)、V3.1 共五项额外核对完整权重标识。例如 [deepseek-chat](https://openrouter.ai/api/v1/models/deepseek/deepseek-chat-v3/endpoints) 只在实际版本为 `deepseek/deepseek-chat-v3` 且权重标识为 `deepseek-ai/DeepSeek-V3` 时匹配。
+- [Qwen3 Coder](https://openrouter.ai/api/v1/models/qwen/qwen3-coder-480b-a35b-07-25/endpoints) 和 Qwen3 235B Instruct 以及 DeepSeek-V3、V3 (0324)、V3.1 均额外核对完整权重标识。例如 [deepseek-chat](https://openrouter.ai/api/v1/models/deepseek/deepseek-chat-v3/endpoints) 只在实际版本为 `deepseek/deepseek-chat-v3` 且权重标识为 `deepseek-ai/DeepSeek-V3` 时匹配。
+- [Amazon Nova 2 Lite](https://openrouter.ai/api/v1/models/amazon/nova-2-lite-v1/endpoints) 与 Nova [Lite](https://openrouter.ai/api/v1/models/amazon/nova-lite-v1/endpoints)、[Micro](https://openrouter.ai/api/v1/models/amazon/nova-micro-v1/endpoints)、[Pro](https://openrouter.ai/api/v1/models/amazon/nova-pro-v1/endpoints) 1.0 分别核对 Amazon Bedrock 的标准路由，不匹配实验版。[Amazon Ergo](https://openrouter.ai/api/v1/models/amazon/ergo-1.0-20261201/endpoints) 与 [Mistral Large 4](https://openrouter.ai/api/v1/models/mistralai/mistral-large-4-0-20261006/endpoints) 还要求实际版本日期及权重标识一致。
 - 更新时若路由已到期、别名的实际版本变动、出现多个候选、或多个 Arena 型号指向同一路由或同一实际版本，相关价格和上下文均回退为未知，榜单记录保留。新增人工映射前应核对服务方、完整型号、版本及档位，再运行回归测试。
 - OpenRouter SDK 的 `esm/models/model.d.ts` 将 `expiration_date` 解释为路由可能被移除的日期。快照用 `routerExpiry` 保存该预告。为避免推荐可能失效的价格，读取快照时从当日 UTC 零时起隐藏路由、全部价格和上下文。榜单身份与名次照常保留。此规则无法预知快照生成后新增或变更的预告。
 
-2026-12-31 复核时，524 个独立条目中有 93 个具备完整参考价和上下文，分别对应 93 条互异的标准路由及实际版本。其中 4 条含到期预告。其余条目缺报价并不代表免费。以下为同批核对的全部长输入阶梯，单位为美元 / 百万文本 Token，后续变化以实际快照为准。
+2026-12-31 复核时，524 个独立条目中有 99 个具备完整参考价和上下文，分别对应 99 条互异的标准路由及实际版本。其中 4 条含到期预告。其余条目缺报价并不代表免费。以下为同批核对的全部长输入阶梯，单位为美元 / 百万文本 Token，后续变化以实际快照为准。
 
 | 模型 | 基础输入 / 输出 | 输入超过的阈值（Token） | 阶梯输入 / 输出 |
 | --- | ---: | ---: | ---: |
@@ -92,6 +93,6 @@ The model catalog’s `context_length` is an upper bound. On 2026-12-31 UTC, Dee
 
 Base rates reflect default conditions at snapshot time. Long-input tiers apply strictly above the published threshold. Daily UTC windows include the start and exclude the end, and may cross midnight. We omit overlapping, weekday-specific or compound schedules and per-unit overrides. The site does not compute a live bill.
 
-On 2026-12-31, 93 of 524 entries had reference input and output prices and context limits. Five reviewed routes also require an exact Hugging Face model ID. Four routes carried a possible expiration date. From that UTC date, the decoder withholds those prices and limits even when reading a cached snapshot.
+On 2026-12-31, 99 of 524 entries had reference input and output prices and context limits. The four Nova routes distinguish 2 Lite from the Lite, Micro and Pro 1.0 releases. Seven reviewed routes, including Amazon Ergo and Mistral Large 4, also require an exact Hugging Face model ID. Four routes carried a possible expiration date. From that UTC date, the decoder withholds those prices and limits even when reading a cached snapshot.
 
 Run `npm run snapshot` and `npm test` manually before rebuilding. The updater checks a single dataset revision, pagination, dates, metrics and the decoded payload before atomically replacing the bundled file. OpenRouter must return the entire catalog with a matching `total_count`, unique route IDs and `links.next` set to null. A change to pagination requires review. History cannot silently skip a known release. Replacing a damaged local file requires complete current and previous releases for all seven boards. No remote writes or scheduled updates are enabled.

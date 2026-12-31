@@ -550,6 +550,51 @@ test("reviewed paid routes require the full dated name, provider and canonical v
   );
 });
 
+test("Nova variants and exact Ergo and Mistral weight IDs stay distinct", () => {
+  const nova = [
+    ["Amazon Nova 2 Lite", "amazon/nova-2-lite-v1"],
+    ["Amazon Nova Lite 1.0", "amazon/nova-lite-v1"],
+    ["Amazon Nova Micro 1.0", "amazon/nova-micro-v1"],
+    ["Amazon Nova Pro 1.0", "amazon/nova-pro-v1"],
+  ];
+  const routes = nova.map(([, id]) => ({ ...quote, id, canonical_slug: id }));
+  for (const [model_name, id] of nova) {
+    const model = { organization: "amazon", model_name };
+    assert.equal(reference(model, routes).router, id);
+    assert.deepEqual(reference(model, routes.filter((r) => r.id !== id)), {});
+  }
+  for (const model_name of [
+    "Amazon Nova Lite 2.0",
+    "Amazon Nova 2 Lite (High)",
+    "amazon-nova-experimental-chat (26-02-10)",
+  ]) {
+    const model = { organization: "amazon", model_name };
+    assert.deepEqual(reference(model, routes), {});
+  }
+  for (const [organization, model_name, id, date, hugging_face_id] of [
+    ["amazon", "Ergo", "amazon/ergo-1.0", "20261201", "Amazon-FMR/Ergo"],
+    [
+      "mistral",
+      "Mistral Large 4",
+      "mistralai/mistral-large-4-0",
+      "20261006",
+      "mistralai/Mistral-Large-4-1T-A52B",
+    ],
+  ]) {
+    const model = { organization, model_name };
+    const route = {
+      ...quote,
+      id,
+      canonical_slug: id + "-" + date,
+      hugging_face_id,
+    };
+    assert.equal(reference(model, [route]).router, id);
+    assert.deepEqual(reference(model, [{ ...route, id: id + ":tee" }]), {});
+    assert.deepEqual(reference(model, [{ ...route, hugging_face_id: "" }]), {});
+    assert.deepEqual(reference(model, [{ ...route, canonical_slug: id }]), {});
+  }
+});
+
 test("mutable bare routes keep prices only for the reviewed dated or weight release", async () => {
   const cases = [
     {

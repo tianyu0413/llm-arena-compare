@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetchedAt": "2026-12-31T19:16:17.016Z",
+  "fetchedAt": "2026-12-31T20:26:50.735Z",
   "dataset": "lmarena-ai/leaderboard-dataset",
   "revision": "8226a72a031d8136aab7123fcb36842d9796a4ca",
   "license": "CC BY 4.0",
@@ -1367,9 +1367,10 @@
       "name": "Mistral Large 4",
       "organization": "mistral",
       "license": "Modified MIT",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "0.7",
+      "priceOutput": "2.1",
+      "context": "1048576",
+      "router": "mistralai/mistral-large-4-0"
     },
     {
       "id": "anthropic/claude%20haiku%205.5%20(high)",
@@ -2497,9 +2498,10 @@
       "name": "Amazon Nova 2 Lite",
       "organization": "amazon",
       "license": "Proprietary",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "0.33",
+      "priceOutput": "2.75",
+      "context": "1000000",
+      "router": "amazon/nova-2-lite-v1"
     },
     {
       "id": "meta/llama%203.1%20405b%20instruct%20(fp8)",
@@ -2931,9 +2933,10 @@
       "name": "Amazon Nova Pro 1.0",
       "organization": "amazon",
       "license": "Proprietary",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "0.8",
+      "priceOutput": "3.2",
+      "context": "300000",
+      "router": "amazon/nova-pro-v1"
     },
     {
       "id": "ibm/granite%204.2%208b",
@@ -3188,9 +3191,10 @@
       "name": "Amazon Nova Lite 1.0",
       "organization": "amazon",
       "license": "Proprietary",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "0.06",
+      "priceOutput": "0.24",
+      "context": "300000",
+      "router": "amazon/nova-lite-v1"
     },
     {
       "id": "google/gemini%201.5%20flash-8b%20(001)",
@@ -3243,9 +3247,10 @@
       "name": "Amazon Nova Micro 1.0",
       "organization": "amazon",
       "license": "Proprietary",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "0.035",
+      "priceOutput": "0.14",
+      "context": "128000",
+      "router": "amazon/nova-micro-v1"
     },
     {
       "id": "ai21-labs/jamba%201.5%20mini",
@@ -4578,9 +4583,10 @@
       "name": "Ergo",
       "organization": "amazon",
       "license": "Amazon Ergo Open-Weights License",
-      "priceInput": null,
-      "priceOutput": null,
-      "context": null
+      "priceInput": "1",
+      "priceOutput": "3",
+      "context": "1048576",
+      "router": "amazon/ergo-1.0"
     },
     {
       "id": "unisound/u2%20flash",
