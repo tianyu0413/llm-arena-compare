@@ -18,6 +18,14 @@ const fold = (s: string) =>
     .toLowerCase()
     .replace(/[‐‑‒–—−]/g, "-");
 const compact = (s: string) => fold(s).replace(/[\s_,()/-]/g, "");
+// In "AI2 3.1", only 3.1 is a version. A full numeric brand token
+// must match a whole catalog term so AI2 cannot select AI21 Labs.
+const numberedBrands = new Set(
+  Object.values(brands)
+    .flatMap(([name, , aliases]) => [name, ...aliases.split(/\s+/)])
+    .filter((word) => /\d/.test(word))
+    .map(compact),
+);
 const numbers = (s: string): string[] => s.match(/\d+(?:\.\d+)*/g) ?? [];
 // A major version can find its family, but "5" never matches "4.5",
 // "3.1" never matches "31B", and "4.2" never means "4.20".
@@ -70,21 +78,27 @@ export function discover(
 ) {
   const q = fold(query.trim());
   const key = compact(q);
-  const digits = numbers(q);
-  const tokens = q
+  const words = q
     .replace(
       /([\u3400-\u9FFF])([a-z0-9])|([a-z0-9])([\u3400-\u9FFF])/g,
       "$1$3 $2$4",
     )
-    .split(/\s+/)
-    .map(compact)
-    .filter(Boolean)
-    .map((text) => ({
-      text,
-      // Allow e.g. Claude4.8, Kimi2.6 or ChatGPT-5.5. Require a real
-      // family/alias and the model's first number, never a date or tier.
-      joined: text.match(/^([a-z]{3,})(\d+(?:\.\d+)*)([a-z]*)$/),
-    }));
+    .split(/\s+/);
+  const tokens = words
+    .map((word) => {
+      const text = compact(word);
+      const brand = numberedBrands.has(text);
+      return {
+        text,
+        brand,
+        versions: brand ? [] : numbers(word),
+        // Allow e.g. Claude4.8, Kimi2.6 or ChatGPT-5.5. Require a real
+        // family/alias and the model's first number, never a date or tier.
+        joined: text.match(/^([a-z]{3,})(\d+(?:\.\d+)*)([a-z]*)$/),
+      };
+    })
+    .filter(({ text }) => text);
+  const digits = tokens.flatMap(({ versions }) => versions);
   const explicitHigh = /\bhigh\b/.test(q);
   const positive = /\b(thinking|reasoning)\b/.test(q) && !/\bnon[ -]/.test(q);
   const matches = [];
@@ -101,7 +115,8 @@ export function discover(
     if (positive && /\bnon[ -](thinking|reasoning)\b/.test(full)) continue;
     if (key && terms[0].startsWith(key + "+")) continue;
     if (
-      !tokens.every(({ text, joined }) => {
+      !tokens.every(({ text, joined, brand }) => {
+        if (brand) return terms.includes(text);
         // Short codes such as o3 and R1 cannot cross a word boundary
         // (Nano-30B and Ember 1.0 would otherwise be false hits).
         if (/^[a-z]\d+$/.test(text) || (text === "r" && tokens.length > 1))

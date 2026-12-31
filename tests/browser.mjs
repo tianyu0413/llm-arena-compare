@@ -186,6 +186,20 @@ try {
   await page.waitForFunction(
     () => document.activeElement === document.querySelectorAll(".result")[30],
   );
+  for (const [alias, vendor] of [
+    ["AI2", "allenai"],
+    ["01.AI", "zeroone-ai"],
+  ]) {
+    await search.fill(alias);
+    const expected = raw.catalog
+      .filter((m) => m.organization === vendor)
+      .map((m) => m.id);
+    const shown = await results.evaluateAll((rows) =>
+      rows.map((row) => row.dataset.result),
+    );
+    assert.deepEqual(new Set(shown), new Set(expected));
+    if (alias === "AI2") await shot("numeric-vendor");
+  }
   // A partial name may refer to only one available effort or preview.
   // Inspect the candidate before saving it, even when there is only one.
   for (const query of ["ChatGPT5.5", "GPT-5.4 Mini", "Qwen3.8-27B"]) {

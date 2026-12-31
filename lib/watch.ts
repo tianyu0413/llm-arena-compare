@@ -116,7 +116,7 @@ export const brands: Record<string, [string, string, string]> = {
   ibm: ["IBM", "ibm", ""],
   allenai: ["Allen Institute for AI", "ai2-color", "AI2"],
   huggingface: ["Hugging Face", "huggingface-color", ""],
-  "zeroone-ai": ["01.AI", "yi-color", "零一万物"],
+  "zeroone-ai": ["01.AI", "yi-color", "零一万物 01AI"],
   upstage: ["Upstage", "upstage-color", ""],
 };
 export const slug = (name: string) =>

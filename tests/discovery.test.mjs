@@ -211,3 +211,27 @@ test("quick add needs an exact unique edition even when filters hide alternative
     undefined,
   );
 });
+
+test("digits in a provider label do not select versions or neighboring brands", () => {
+  for (const [label, provider] of [
+    ["AI2", "allenai"],
+    ["01.AI", "zeroone-ai"],
+  ]) {
+    const expected = [...candidates.values()].filter(
+      (m) => m.organization === provider,
+    );
+    assert.ok(expected.length);
+    assert.deepEqual(new Set(search(label)), new Set(expected));
+    assert.equal(exactMatch(index, label), undefined);
+  }
+  assert.deepEqual(search("01AI"), search("01.AI"));
+  assert.deepEqual(search("AI-2"), search("AI2"));
+  assert.deepEqual(search("ＡＩ２ 3.1"), search("AllenAI 3.1"));
+  assert.deepEqual(search("01.ai 1.5"), search("零一万物 1.5"));
+  for (const q of ["AI21", "AI2 3.1", "01.AI 1.5"])
+    assert.ok(search(q).length, q);
+  assert.ok(search("AI21").every((m) => m.organization === "ai21-labs"));
+  assert.ok(search("AI2 3.1").every((m) => m.name.includes("3.1")));
+  assert.ok(search("01.AI 1.5").every((m) => m.name.includes("1.5")));
+  assert.equal(search("AI2 9.98765").length, 0);
+});
