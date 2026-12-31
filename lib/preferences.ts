@@ -1,6 +1,7 @@
 import {
   columns,
   defaultPair,
+  examplesFor,
   initialColumns,
   legacyPair,
   prefix,
@@ -19,6 +20,7 @@ export type Theme = "system" | "dark" | "light";
 export type Sort = { column: Column; direction: 1 | -1 };
 export type Settings = View & {
   watch: string[];
+  example: boolean;
   pins: string[];
   unavailable: string[];
   colors: string[];
@@ -48,6 +50,15 @@ export function loadSettings(all: Catalog, read: Read): Settings {
   const unavailable = (readList(read, prefix + "watch.v2") ?? []).filter(
     (id) => id.includes("/") && !all.has(id),
   );
+  const firstVisit =
+    ["watch.v2", "favorites", "text:favorites", "code:favorites"].every(
+      (k) => read(prefix + k) === null,
+    ) && read("arena-model-compare:favorites") === null;
+  const example =
+    (firstVisit || read(prefix + "example") === "true") &&
+    !pins.length &&
+    !unavailable.length &&
+    examplesFor(all).some((g) => g.ids.join() === watch.join());
   const custom = visible.length && visible.join() !== initialColumns.join();
   const pair =
     asPair(readList(read, prefix + "boards")) ??
@@ -60,6 +71,7 @@ export function loadSettings(all: Catalog, read: Read): Settings {
   return {
     ...loadAppearance(read),
     watch,
+    example,
     unavailable,
     pins,
     pair,
@@ -80,6 +92,7 @@ export function loadSettings(all: Catalog, read: Read): Settings {
 }
 export function serialize(s: Settings): Record<string, string> {
   return {
+    example: String(s.example),
     "watch.v2": JSON.stringify([...s.watch, ...s.unavailable]),
     pins: JSON.stringify(s.pins),
     colors: JSON.stringify(s.colors),
@@ -127,6 +140,7 @@ export function moved(s: Settings, id: string, step: 1 | -1) {
 export function addModels(s: Settings, ids: string[]): Settings {
   return {
     ...s,
+    example: false,
     watch: [...new Set([...s.watch, ...ids])],
     colors: [...new Set([...s.colors, ...ids])],
     baseline: s.watch.length ? s.baseline : (ids[0] ?? ""),
@@ -136,6 +150,7 @@ export function removeModels(s: Settings, ids: string[]): Settings {
   const keep = (id: string) => !ids.includes(id);
   return {
     ...s,
+    example: false,
     watch: s.watch.filter(keep),
     pins: s.pins.filter(keep),
     baseline: keep(s.baseline) ? s.baseline : "",
@@ -148,4 +163,12 @@ export function replaceBoard(
 ): Pair {
   if (pair[1 - index] === kind) return [pair[1], pair[0]];
   return index === 0 ? [kind, pair[1]] : [pair[0], kind];
+}
+
+export function startExample(s: Settings, ids: string[], pair: Pair): Settings {
+  // If another tab saved a personal watchlist while the picker was open,
+  // preserve it. Only empty or unchanged demo lists can be replaced.
+  if (!s.example && s.watch.length) return s;
+  const next = addModels({ ...s, watch: [], pins: [] }, ids);
+  return { ...next, pair, sort: undefined, example: !s.unavailable.length };
 }

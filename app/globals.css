@@ -386,7 +386,7 @@ header {
 .dark .logo.mono {
   filter: invert(1);
 }
-.dark .logo[style*="kimi-color"] {
+.dark .logo:is([style*="kimi-color"], [style*="qwen-color"]) {
   background-color: #fff;
   background-size: 85%;
   border-radius: 5px;
@@ -487,6 +487,57 @@ html:has(.with-selection) {
 }
 .empty {
   border-block: 1px solid var(--line);
+}
+.new-list {
+  padding: clamp(25px, 7vh, 68px) 0;
+  gap: 8px;
+}
+.empty-samples {
+  width: min(100%, 490px);
+  margin-top: 24px;
+  text-align: left;
+}
+.empty-samples h3 {
+  color: var(--sub);
+  font-size: 13px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--line);
+}
+.sample-trigger {
+  align-self: center;
+  min-height: 34px;
+  color: var(--accent);
+  font-size: 13px;
+  line-height: 1;
+  gap: 2px;
+  padding: 6px 3px;
+  border-radius: 5px;
+  letter-spacing: normal;
+  font-weight: 550;
+}
+.sample-trigger:hover {
+  background: var(--tint);
+}
+.sample-trigger svg {
+  width: 13px;
+  height: 13px;
+}
+@media (max-width: 430px) {
+  .sample-trigger {
+    font-size: 12px;
+    gap: 0;
+  }
+  .toolbar h1:has(.sample-trigger) {
+    gap: 4px;
+  }
+  .add-action .long-label {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  :lang(en) .toolbar h1:has(.sample-trigger) {
+    font-size: 17px;
+  }
 }
 .empty > svg {
   color: var(--accent);

@@ -1,0 +1,316 @@
+.profile {
+  container: profile / inline-size;
+  border-block: 1px solid var(--line);
+  color: var(--ink);
+}
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(310px, auto) max-content;
+  align-items: start;
+  gap: 14px 24px;
+  padding-block: 20px;
+}
+.head :global(.identity b) {
+  font-size: 19px;
+  letter-spacing: -0.3px;
+}
+.head :global(.identity .logo) {
+  height: 30px;
+  width: 30px;
+}
+.manage {
+  color: var(--sub);
+  margin-right: -5px;
+  width: 38px;
+  height: 38px;
+  justify-content: center;
+  border-radius: 6px;
+}
+.billing {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 16px;
+  align-items: center;
+}
+.rates {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 36px;
+  justify-content: space-between;
+}
+.rates dt,
+.unit,
+.unknown,
+.tiers,
+.total,
+.records time,
+.actions {
+  color: var(--sub);
+  font-weight: 400;
+  font-size: 12px;
+}
+.rates dd {
+  font-weight: 620;
+  font-size: 15px;
+  margin-top: 1px;
+}
+.unit {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.unit a,
+.tiers summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--accent);
+  min-height: 28px;
+}
+.unit svg,
+.tiers svg {
+  width: 13px;
+  height: 13px;
+}
+.unknown {
+  align-self: center;
+}
+.tiers {
+  display: contents;
+}
+.tiers summary {
+  cursor: pointer;
+  list-style: none;
+  justify-self: end;
+}
+.tiers summary::-webkit-details-marker {
+  display: none;
+}
+.tiers[open] svg {
+  transform: rotate(180deg);
+}
+.tiers::details-content {
+  grid-column: 1/-1;
+}
+.tiers > div {
+  grid-column: 1/-1;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 11px;
+  border-top: 1px solid var(--line);
+  padding-block: 7px;
+}
+.records {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  text-align: right;
+}
+.records th,
+.records td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--row);
+  line-height: 1.4;
+  font-weight: 400;
+}
+.records time {
+  display: block;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+.records tbody th {
+  font-weight: 600;
+}
+.records thead th {
+  font-size: 13px;
+  color: var(--sub);
+}
+.records tr > *:first-child {
+  background: var(--wash);
+}
+.records thead th {
+  text-align: left;
+}
+.records b {
+  font-weight: 640;
+}
+.records tr[data-missing="true"] td,
+.flat {
+  color: var(--sub);
+}
+.up {
+  color: var(--accent);
+}
+.down {
+  color: var(--red);
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-block: 8px;
+}
+.actions > span {
+  margin-right: 4px;
+}
+.actions button {
+  color: var(--ink);
+  min-height: 36px;
+  padding: 4px 7px;
+  gap: 4px;
+  font-weight: 520;
+  font-size: 13px;
+  border-radius: 6px;
+}
+.actions svg {
+  width: 14px;
+  height: 14px;
+}
+.actions .add {
+  margin-left: auto;
+  margin-right: -5px;
+  color: var(--accent);
+}
+.actions button:hover,
+.manage:hover {
+  background: var(--wash);
+  color: var(--accent);
+}
+@container profile (min-width:900px) {
+  .records {
+    display: grid;
+    grid-template-columns: auto repeat(7, minmax(0, 1fr));
+  }
+  .records thead,
+  .records tbody {
+    display: contents;
+  }
+  .records tr {
+    display: grid;
+    grid-row: span 5;
+    grid-template-rows: subgrid;
+  }
+  .records th,
+  .records td {
+    align-content: center;
+  }
+}
+@container profile (max-width:1020px) {
+  .webdev {
+    display: none;
+  }
+}
+@container profile (max-width:899px) {
+  .records tr > *:first-child {
+    text-align: left;
+    background: transparent;
+  }
+  .records thead th {
+    background: var(--wash);
+    text-align: right;
+  }
+  .records thead tr > th:first-child {
+    background: var(--wash);
+  }
+}
+@container profile (max-width:700px) {
+  .head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: 12px 10px;
+    gap: 12px;
+  }
+  .head :global(.identity .logo) {
+    height: 24px;
+    width: 24px;
+  }
+  .head :global(.identity b) {
+    font-size: 16px;
+  }
+  .manage {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .billing,
+  .unknown {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .billing {
+    column-gap: 8px;
+  }
+  .rates dt,
+  .unit,
+  .tiers {
+    font-size: 11.5px;
+  }
+  .rates dd {
+    font-size: 14px;
+  }
+  .rates {
+    gap: 9px;
+  }
+  .unit {
+    gap: 2px 8px;
+  }
+  .unit a,
+  .tiers summary {
+    min-height: 32px;
+    white-space: nowrap;
+  }
+  .records {
+    font-size: 13px;
+  }
+  .records th,
+  .records td {
+    padding: 7px 4px;
+  }
+  .records thead th,
+  .total {
+    font-size: 11.5px;
+  }
+  .records time {
+    font-size: 10.5px;
+  }
+  .actions {
+    gap: 2px;
+    padding-block: 5px;
+  }
+  .actions button {
+    font-size: 12.5px;
+    padding-inline: 5px;
+    gap: 3px;
+    min-height: 40px;
+  }
+}
+@container profile (max-width:360px) {
+  .rates dt,
+  .unit,
+  .tiers {
+    font-size: 11px;
+  }
+  .billing {
+    column-gap: 6px;
+  }
+  .records th,
+  .records td {
+    padding-inline: 2px;
+  }
+  .records tbody {
+    font-size: 12px;
+  }
+  .records thead th,
+  .total {
+    font-size: 11px;
+  }
+  .records time {
+    font-size: 10px;
+  }
+  .actions > span {
+    display: none;
+  }
+  .actions button {
+    font-size: 12px;
+  }
+}

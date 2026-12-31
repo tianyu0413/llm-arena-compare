@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   loadSettings,
+  startExample,
   moved,
   removeModels,
   addModels,
@@ -14,6 +15,7 @@ import { linkFor, parseShared, exportText, asPair } from "../lib/share.ts";
 import {
   prefix,
   defaultPair,
+  examplesFor,
   legacyPair,
   labels,
   modelLabel,
@@ -191,4 +193,53 @@ test("CSV quotes formula-like text while preserving numeric movement, Markdown d
   assert.match(md, /\\\|\\\\Y/);
   assert.match(md, /CC BY 4.0/);
   assert.match(md, /—/);
+});
+
+test("sample lists require coverage and cannot replace personal or legacy watchlists", () => {
+  const ids = [
+    "openai/gpt-5.5",
+    "anthropic/claude%20opus%204.8",
+    "google/gemini%203.1%20pro%20preview",
+    "anthropic/claude%20opus%204.7",
+    "zai/glm-5.3-flash",
+    "minimax/minimax-m4",
+  ];
+  const demo = new Map(
+    ids.map((id, i) => [
+      id,
+      {
+        id,
+        name: "model" + i,
+        text: {},
+        coding: i === 2 ? undefined : {},
+        code: i < 3 ? undefined : {},
+      },
+    ]),
+  );
+  const load = (entries = {}) =>
+    loadSettings(demo, (k) =>
+      k.startsWith(prefix) ? (entries[k.slice(prefix.length)] ?? null) : null,
+    );
+  const [first, dev] = examplesFor(demo);
+  assert.deepEqual(first.ids, ids.slice(0, 2));
+  assert.deepEqual(dev.ids, ids.slice(3));
+  assert.equal(load().example, true);
+  const next = startExample(load(), dev.ids, dev.pair);
+  assert.deepEqual(next.watch, dev.ids);
+  assert.deepEqual(next.pair, ["coding", "code"]);
+  assert.equal(load(serialize(next)).example, true);
+  assert.equal(next.baseline, dev.ids[0]);
+  const cleared = removeModels(next, next.watch);
+  assert.deepEqual(load(serialize(cleared)).watch, []);
+  assert.equal(load(serialize(cleared)).example, false);
+  for (const saved of [
+    load({ "watch.v2": JSON.stringify(first.ids) }),
+    load({ favorites: '["model0"]' }),
+    load({ "watch.v2": JSON.stringify(ids), example: "true" }),
+    addModels(next, [ids[0]]),
+    removeModels(next, [ids[4]]),
+  ]) {
+    assert.equal(saved.example, false);
+    assert.deepEqual(startExample(saved, dev.ids, dev.pair), saved);
+  }
 });

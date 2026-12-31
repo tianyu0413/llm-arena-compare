@@ -96,13 +96,27 @@ export const brands: Record<string, [string, string, string]> = {
   google: ["Google", "gemini-color", "谷歌 双子座"],
   deepseek: ["DeepSeek", "deepseek-color", "深度求索"],
   moonshot: ["Moonshot AI", "kimi-color", "月之暗面"],
-  alibaba: ["Alibaba", "qwen-color", "阿里 通义 千问 通义千问"],
+  alibaba: ["Alibaba", "qwen-color", "阿里巴巴 通义 千问 通义千问"],
   minimax: ["MiniMax", "minimax-color", "海螺"],
   zai: ["Z.ai", "zai", "智谱"],
   meta: ["Meta", "meta-color", "facebook"],
   mistral: ["Mistral AI", "mistral-color", ""],
   xai: ["xAI", "grok", "马斯克"],
   xiaomi: ["Xiaomi", "xiaomimimo", "小米"],
+  baidu: ["Baidu", "baidu-color", "百度 文心一言 文心"],
+  bytedance: ["ByteDance", "bytedance-color", "字节跳动 豆包"],
+  tencent: ["Tencent", "tencent-color", "腾讯 混元"],
+  stepfun: ["StepFun", "stepfun-color", "阶跃星辰"],
+  nvidia: ["NVIDIA", "nvidia-color", "英伟达"],
+  amazon: ["Amazon", "nova-color", "亚马逊 AWS"],
+  cohere: ["Cohere", "cohere-color", ""],
+  microsoft: ["Microsoft", "microsoft-color", "微软"],
+  "microsoft-ai": ["Microsoft AI", "microsoft-color", "微软"],
+  ibm: ["IBM", "ibm", ""],
+  allenai: ["Allen Institute for AI", "ai2-color", "AI2"],
+  huggingface: ["Hugging Face", "huggingface-color", ""],
+  "zeroone-ai": ["01.AI", "yi-color", "零一万物"],
+  upstage: ["Upstage", "upstage-color", ""],
 };
 export const slug = (name: string) =>
   name
@@ -194,8 +208,41 @@ const examples = [
   "moonshot/kimi%20k2.6",
   "xiaomi/mimo-v2.6-pro",
 ];
+// Curated starting points, never a recommendation based on aggregate scores.
+// A release can lose coverage. Offer only the exact IDs still on both boards.
+const groups: { pair: Pair; ids: string[] }[] = [
+  { pair: defaultPair, ids: examples },
+  {
+    pair: ["coding", "code"],
+    ids: [
+      "anthropic/claude%20opus%204.7",
+      "xiaomi/mimo-v2.6-pro",
+      "zai/glm-5.3-flash",
+      "minimax/minimax-m4",
+    ],
+  },
+  {
+    pair: ["chinese", "text"],
+    ids: [
+      "openai/gpt-5.5",
+      "anthropic/claude%20opus%204.6",
+      "google/gemini%203.1%20pro%20preview",
+      "zai/glm-5.3-flash",
+      "moonshot/kimi%20k2.6",
+    ],
+  },
+];
+
+export function examplesFor(all: Catalog) {
+  return groups
+    .map(({ pair, ids }) => ({
+      pair,
+      ids: ids.filter((id) => pair.every((k) => all.get(id)?.[k])),
+    }))
+    .filter((g) => g.ids.length >= 2);
+}
 export function recommended(all: Catalog) {
-  return resolveIds(all, examples);
+  return examplesFor(all).find((g) => g.pair === defaultPair)?.ids ?? [];
 }
 
 export type Read = (key: string) => string | null;
@@ -222,24 +269,6 @@ export function restore(all: Catalog, read: Read) {
       ...resolveIds(all, code ?? [], "code"),
     ]),
   ];
-}
-
-const compact = (s: string) =>
-  s
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[\s_.()/-]/g, "");
-export function searchTerms(m: Item) {
-  return [m.name, m.organization, m.router, ...(brands[m.organization] ?? [])]
-    .filter(Boolean)
-    .map((x) => compact(x!));
-}
-export function matches(m: Item, q: string) {
-  const terms = searchTerms(m);
-  return q
-    .trim()
-    .split(/\s+/)
-    .every((token) => terms.some((s) => s.includes(compact(token))));
 }
 
 // Keep existing column keys in storage. t and w now refer to the first and

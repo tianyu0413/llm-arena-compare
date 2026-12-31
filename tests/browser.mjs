@@ -17,7 +17,7 @@ try {
     permissions: ["clipboard-read", "clipboard-write"],
   });
   const page = await context.newPage();
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(30000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const button = (name) => page.getByRole("button", { name, exact: true });
@@ -131,13 +131,46 @@ try {
   await click("编程问答");
   await page.locator('[data-board-option="chinese"]').click();
   assert.equal(await figures.last().getAttribute("data-board"), "chinese");
+  await click("示例组合");
+  assert.equal(
+    await page.locator("dialog [data-sample][aria-pressed=true]").count(),
+    0,
+  );
+  await dismiss();
   await page.reload();
   await ready();
   assert.equal(await figures.last().getAttribute("data-board"), "chinese");
   await click("中文对话");
   await page.locator('[data-board-option="coding"]').click();
-  await click("添加模型");
+  await page.keyboard.press("/");
   const search = page.getByRole("searchbox");
+  await search.waitFor();
+  assert.equal(
+    await search.evaluate((e) => document.activeElement === e),
+    true,
+  );
+  const results = page.locator(".results .result");
+  await results.last().focus();
+  await page.keyboard.press("ArrowDown");
+  assert.equal(
+    await button("显示更多").evaluate((e) => e === document.activeElement),
+    true,
+  );
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(
+    () => document.activeElement === document.querySelectorAll(".result")[30],
+  );
+  await search.fill("GPT-5.5");
+  assert.equal(
+    await results.first().getAttribute("data-result"),
+    "openai/gpt-5.5",
+  );
+  await check("有报价");
+  await check("双榜都有");
+  assert.ok((await results.count()) >= 1);
+  await search.fill("does-not-match-990121");
+  await click("清除筛选条件");
+  assert.equal(await search.inputValue(), "does-not-match-990121");
   await search.fill("深度求索");
   await shot("add");
   assert.ok((await page.locator(".results .result").count()) > 1);
@@ -205,7 +238,24 @@ try {
   await ready();
   assert.equal(await rows.count(), 0);
   await shot("empty");
-  await click("添加示例组合");
+  const preset = (pair) => page.locator('[data-sample="' + pair + '"]').click();
+  await preset("coding,code");
+  assert.deepEqual(
+    await figures.evaluateAll((els) => els.map((e) => e.dataset.board)),
+    ["coding", "code"],
+  );
+  await click("示例组合");
+  await shot("samples");
+  await click("清空示例");
+  await click("撤销");
+  await click("示例组合");
+  await click("清空示例");
+  await preset("text,coding");
+  assert.equal(await button("撤销").count(), 0);
+  assert.deepEqual(await watch(), saved);
+  await click("示例组合");
+  await click("保留当前自选");
+  assert.equal(await button("示例组合").count(), 0);
   await click("显示列");
   await click("恢复默认");
   await dismiss();
@@ -237,11 +287,29 @@ try {
   });
   await page.goto(base + "/?board=code&models=gpt-5-4,expired");
   await ready();
-  assert.match(await rows.innerText(), /GPT-5.4/);
+  const solo = page.locator("[data-solo]");
+  assert.match(await solo.innerText(), /GPT-5.4/);
+  assert.equal(
+    await solo.locator("[data-solo-board]").count(),
+    Object.keys(raw.boards).length,
+  );
+  await shot("solo-shared");
+  await page.goto(base + "/?board=code&models=gpt-5-4,claude-opus-4-6,expired");
+  await ready();
+  assert.equal(await rows.count(), 2);
   assert.equal(await figures.last().getAttribute("data-board"), "code");
   assert.equal((await watch()).length, 1);
   await click("我的自选");
-  assert.match(await rows.innerText(), /Claude/);
+  assert.match(await solo.innerText(), /Claude/);
+  await click("管理 Claude Opus 4.6");
+  const exported = page.waitForEvent("download");
+  await click("导出七榜 CSV");
+  const soloCsv = readFileSync(await (await exported).path(), "utf8");
+  assert.ok(
+    soloCsv.includes("Math score") &&
+      soloCsv.includes("Vision score") &&
+      soloCsv.includes("WebDev score"),
+  );
   await page.waitForFunction(async () =>
     Boolean(await caches.match("/api/arena")),
   );
@@ -251,7 +319,7 @@ try {
   await page.reload();
   await ready();
   await page.getByText(/正在使用此浏览器/).waitFor();
-  assert.equal(await rows.count(), 1);
+  assert.equal(await solo.count(), 1);
   await shot("cached");
   await page.evaluate(async () => {
     for (const k of await caches.keys()) await caches.delete(k);

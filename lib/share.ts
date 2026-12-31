@@ -72,7 +72,7 @@ export function exportText(
   items: Item[],
   markdown: boolean,
   dates?: Boards,
-  pair: Pair = legacyPair,
+  pair: readonly Pair[number][] = legacyPair,
 ) {
   const label = (k: Pair[number]) => boardTitle(en, k);
   const head = [

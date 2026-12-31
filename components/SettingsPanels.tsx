@@ -2,6 +2,8 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  Clipboard,
+  Download,
   CornerUpLeft,
   Pin,
   Trash2,
@@ -139,6 +141,7 @@ export function ColumnsPanel({
 export function ManagePanel({
   item,
   settings,
+  exports,
   patch,
   remove,
   t,
@@ -146,6 +149,7 @@ export function ManagePanel({
 }: Common & {
   item: Item;
   settings: Settings;
+  exports?: { markdown: () => void; download: () => void };
   patch: (values: Partial<Settings>) => void;
   remove: () => void;
 }) {
@@ -175,29 +179,45 @@ export function ManagePanel({
         <Pin />
         {pinned ? t("取消置顶", "Unpin") : t("置顶", "Pin")}
       </button>
-      <button
-        className="option"
-        disabled={!up}
-        onClick={() => update({ watch: up })}
-      >
-        <ArrowUp />
-        {t("上移", "Move up")}
-      </button>
-      <button
-        className="option"
-        disabled={!down}
-        onClick={() => update({ watch: down })}
-      >
-        <ArrowDown />
-        {t("下移", "Move down")}
-      </button>
-      {settings.sort && (
-        <p className="hint">
-          {t(
-            "移动或置顶会切回手动排序。",
-            "Moving or pinning returns to manual order.",
+      {settings.watch.length > 1 && (
+        <>
+          <button
+            className="option"
+            disabled={!up}
+            onClick={() => update({ watch: up })}
+          >
+            <ArrowUp />
+            {t("上移", "Move up")}
+          </button>
+          <button
+            className="option"
+            disabled={!down}
+            onClick={() => update({ watch: down })}
+          >
+            <ArrowDown />
+            {t("下移", "Move down")}
+          </button>
+          {settings.sort && (
+            <p className="hint">
+              {t(
+                "移动或置顶会切回手动排序。",
+                "Moving or pinning returns to manual order.",
+              )}
+            </p>
           )}
-        </p>
+        </>
+      )}
+      {exports && (
+        <>
+          <button className="option" onClick={exports.download}>
+            <Download />
+            {t("导出七榜 CSV", "Export all boards as CSV")}
+          </button>
+          <button className="option" onClick={exports.markdown}>
+            <Clipboard />
+            {t("复制七榜 Markdown", "Copy all boards as Markdown")}
+          </button>
+        </>
       )}
       <button className="option danger" onClick={remove}>
         <Trash2 />

@@ -13,11 +13,12 @@ import {
   Plus,
   RefreshCw,
 } from "lucide-react";
-import { type Kind } from "@/lib/arena";
+import { kinds, type Kind } from "@/lib/arena";
 import { modelColors } from "@/lib/comparison";
 import {
   addModels,
   removeModels,
+  startExample,
   replaceBoard,
   nextSort,
   sorted,
@@ -29,7 +30,7 @@ import {
   initialColumns,
   legacyPair,
   modelLabel,
-  recommended,
+  type Pair,
   type Boards,
   type Catalog,
   type Item,
@@ -39,6 +40,8 @@ import {
 import { AddModels } from "./AddModels";
 import { Header, Themes, Reference, SelectionBar } from "./Controls";
 import { Modal } from "./Modal";
+import { SamplePicker, EmptyWatchlist } from "./Starters";
+import { SoloProfile } from "./SoloProfile";
 import { ScoreComparison } from "./ScoreComparison";
 import {
   BoardPanel,
@@ -54,12 +57,13 @@ type Panel =
   | "columns"
   | "theme"
   | "source"
+  | "examples"
   | "remove"
   | "copy"
   | "expired"
   | { slot: 0 | 1 }
   | { item: Item };
-type Notice = { text: string; undo?: () => void };
+type Notice = { text: string; undo?: { after: Settings; restore: () => void } };
 
 export function ArenaDashboard() {
   const { snapshot, error, reload, pending } = useSnapshot();
@@ -123,8 +127,30 @@ function Workspace({
   const [notice, notify] = useState<Notice>();
   const [manual, setManual] = useState("");
   const timer = useRef(0);
+  const listBeforeSearch = useRef(s.watch);
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (shared || panel) return;
+    function shortcut(e: KeyboardEvent) {
+      if (e.isComposing || e.repeat || e.altKey || e.defaultPrevented) return;
+      if (
+        e.target instanceof HTMLElement &&
+        e.target.closest('input,textarea,select,[contenteditable="true"]')
+      )
+        return;
+      if (
+        (e.key === "/" && !e.metaKey && !e.ctrlKey) ||
+        (e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey))
+      ) {
+        e.preventDefault();
+        listBeforeSearch.current = s.watch;
+        open("add");
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [shared, panel, s.watch]);
   const t: Lang = (zh, en) => (s.language === "en" ? en : zh);
   const pair = shared?.pair ?? (legacy ? legacyPair : s.pair);
   const visible = shared ? initialColumns : s.visible;
@@ -154,11 +180,18 @@ function Workspace({
     ? rows.filter((m) => selected.includes(m.id))
     : rows;
   const close = () => open(undefined);
-  const add = () => open("add");
+  const add = () => {
+    listBeforeSearch.current = s.watch;
+    open("add");
+  };
   const patch = (values: Partial<Settings>) =>
-    setSettings((p) => ({ ...p, ...values }));
+    setSettings((p) => ({
+      ...p,
+      ...(values.pins || values.watch ? { example: false } : {}),
+      ...values,
+    }));
 
-  function toast(text: string, undo?: () => void) {
+  function toast(text: string, undo?: Notice["undo"]) {
     notify({ text, undo });
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(
@@ -196,7 +229,9 @@ function Workspace({
     setSettings((p) => addModels(p, ids));
   }
   function remove(ids: string[]) {
-    setSettings((p) => removeModels(p, ids));
+    const after = removeModels(s, ids);
+    setSettings(after);
+    if (!after.watch.length) window.scrollTo({ top: 0, behavior: "instant" });
     select(selected.filter((id) => !ids.includes(id)));
     close();
     toast(
@@ -204,9 +239,13 @@ function Workspace({
         "已移除 " + ids.length + " 个模型",
         "Removed " + ids.length + " models",
       ),
-      () => {
-        patch({ watch: s.watch, pins: s.pins, baseline: s.baseline });
-        select(selected);
+      {
+        after,
+        restore: () => {
+          setSettings((current) => (current === after ? s : current));
+          select(selected);
+          setTemporaryRef(temporaryRef);
+        },
       },
     );
   }
@@ -230,11 +269,20 @@ function Workspace({
       t("已复制对比链接", "Comparison link copied"),
     );
   }
+  const exportBoards = chosen.length === 1 ? kinds : pair;
+  function markdown() {
+    close();
+    copy(
+      exportText(chosen, true, boards, exportBoards),
+      t("已复制 Markdown", "Markdown copied"),
+    );
+  }
   function download() {
+    close();
     const a = document.createElement("a");
     a.download = "arena.csv";
     a.href = URL.createObjectURL(
-      new Blob(["\ufeff", exportText(chosen, false, boards, pair)], {
+      new Blob(["\ufeff", exportText(chosen, false, boards, exportBoards)], {
         type: "text/csv;charset=utf-8",
       }),
     );
@@ -252,13 +300,26 @@ function Workspace({
     onHighlight: highlight,
   };
   const dialog = { t, close };
-  const stale = pair.filter((k) => boards[k].stale).map((k) => boardName(t, k));
+  const stale = (!rows.length ? [] : rows.length === 1 ? kinds : pair)
+    .filter((k) => boards[k].stale)
+    .map((k) => boardName(t, k));
   const title = shared
     ? t("分享的对比", "Shared comparison")
     : t("我的自选", "My watchlist");
   const addLabel = t("添加模型", "Add models");
   const cols = t("显示列", "Columns");
-  const suggested = recommended(all);
+
+  function choose(ids: string[], pair: Pair) {
+    if (legacy) leave();
+    select([]);
+    setSettings((p) =>
+      p.pair.join() === pair.join() && p.watch.join() === ids.join()
+        ? p
+        : startExample(p, ids, pair),
+    );
+    close();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
   return (
     <>
       <Header
@@ -280,6 +341,17 @@ function Workspace({
           <h1>
             {title}
             <span>{ids.length}</span>
+            {s.example && !shared && !selected.length && !legacy && (
+              <button
+                className="sample-trigger"
+                onClick={() => open("examples")}
+                aria-haspopup="dialog"
+                aria-label={t("示例组合", "Sample watchlists")}
+              >
+                {t("示例", "Sample")}
+                <ChevronDown />
+              </button>
+            )}
           </h1>
           {chartItems.length > 1 && (
             <Reference {...common} items={chartItems} />
@@ -297,51 +369,66 @@ function Workspace({
               <X />
             </button>
           )}
-          <div className={shared ? "tools shared-tools" : "tools"}>
-            {shared ? (
-              <>
-                <button
-                  className="plain back-home"
-                  aria-label={t("我的自选", "My watchlist")}
-                  onClick={leave}
-                >
-                  <ArrowLeft />
-                  <span>{t("我的自选", "My watchlist")}</span>
-                </button>
-                {!!ids.length && (
+          {(shared || !!ids.length) && (
+            <div className={shared ? "tools shared-tools" : "tools"}>
+              {shared ? (
+                <>
                   <button
-                    className="primary"
-                    onClick={() => {
-                      include(ids);
-                      leave();
-                      toast(t("已加入我的自选", "Saved to watchlist"));
-                    }}
+                    className="plain back-home"
+                    aria-label={t("我的自选", "My watchlist")}
+                    onClick={leave}
+                  >
+                    <ArrowLeft />
+                    <span>{t("我的自选", "My watchlist")}</span>
+                  </button>
+                  {!!ids.length && (
+                    <button
+                      className="primary"
+                      onClick={() => {
+                        include(ids);
+                        leave();
+                        toast(t("已加入我的自选", "Saved to watchlist"));
+                      }}
+                    >
+                      <Plus />
+                      {t("加入自选", "Add all")}
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  {!selected.length && (
+                    <button
+                      className="secondary share-all"
+                      onClick={share}
+                      aria-label={t("分享对比", "Share comparison")}
+                    >
+                      <Link2 />
+                      <span>{t("分享", "Share")}</span>
+                    </button>
+                  )}
+                  <button
+                    className="primary add-action"
+                    onClick={add}
+                    aria-label={addLabel}
+                    aria-keyshortcuts="/ Control+k Meta+k"
+                    title={t("搜索添加模型 ( / )", "Find models ( / )")}
                   >
                     <Plus />
-                    {t("加入自选", "Add all")}
+                    <span>
+                      {s.language === "en" ? (
+                        <>
+                          Add<span className="long-label"> models</span>
+                        </>
+                      ) : (
+                        addLabel
+                      )}
+                    </span>
                   </button>
-                )}
-              </>
-            ) : (
-              <>
-                {!selected.length && (
-                  <button
-                    className="secondary share-all"
-                    onClick={share}
-                    disabled={!chosen.length}
-                    aria-label={t("分享对比", "Share comparison")}
-                  >
-                    <Link2 />
-                    <span>{t("分享", "Share")}</span>
-                  </button>
-                )}
-                <button className="primary" onClick={add}>
-                  <Plus />
-                  {addLabel}
-                </button>
-              </>
-            )}
-          </div>
+                </>
+              )}
+            </div>
+          )}
         </div>
         {offline && (
           <div className="message" role="status">
@@ -386,7 +473,14 @@ function Workspace({
             <ChevronDown />
           </button>
         )}
-        {rows.length ? (
+        {rows.length === 1 ? (
+          <SoloProfile
+            item={rows[0]}
+            {...{ boards, pair, t }}
+            onBoard={(slot) => open({ slot })}
+            {...(!shared ? { manage: () => open({ item: rows[0] }), add } : {})}
+          />
+        ) : rows.length ? (
           <>
             <ScoreComparison
               {...common}
@@ -407,12 +501,7 @@ function Workspace({
                       : "smooth",
                   })
                 }
-                markdown={() =>
-                  copy(
-                    exportText(chosen, true, boards, pair),
-                    t("已复制 Markdown", "Markdown copied"),
-                  )
-                }
+                markdown={markdown}
                 remove={() => open("remove")}
               />
             ) : (
@@ -474,41 +563,18 @@ function Workspace({
                 : {})}
             />
           </>
-        ) : (
+        ) : shared ? (
           <section className="empty">
             <Bookmark />
             <h2>
-              {shared
-                ? t(
-                    "链接中的型号已下榜或无法唯一匹配",
-                    "These models are no longer listed or are ambiguous",
-                  )
-                : t("还没有自选模型", "Your watchlist is empty")}
+              {t(
+                "链接中的型号已下榜或无法唯一匹配",
+                "These models are no longer listed or are ambiguous",
+              )}
             </h2>
-            {shared ? (
-              <button className="secondary" onClick={leave}>
-                {t("返回我的自选", "Back to watchlist")}
-              </button>
-            ) : (
-              <>
-                <p>
-                  {t(
-                    "添加常用模型，随时查看它们在同一榜单的分差。",
-                    "Add your go-to models to compare scores on the same board.",
-                  )}
-                </p>
-                <button className="primary" onClick={add}>
-                  <Plus />
-                  {addLabel}
-                </button>
-                {!!suggested.length && (
-                  <button className="plain" onClick={() => include(suggested)}>
-                    {t("添加示例组合", "Add example models")}
-                  </button>
-                )}
-              </>
-            )}
           </section>
+        ) : (
+          <EmptyWatchlist {...{ t, add, all, choose }} />
         )}
         <footer>
           <span>
@@ -523,16 +589,34 @@ function Workspace({
           </button>
         </footer>
       </main>
+      {panel === "examples" && s.example && (
+        <SamplePicker
+          {...{ ...dialog, all, choose }}
+          active={{ ids: s.watch, pair }}
+          clear={() => remove(s.watch)}
+          keep={() => {
+            patch({ example: false });
+            close();
+          }}
+        />
+      )}
       {panel === "add" && (
         <AddModels
           {...dialog}
+          close={() => {
+            close();
+            if (s.watch !== listBeforeSearch.current)
+              window.scrollTo({ top: 0, behavior: "instant" });
+          }}
           all={all}
+          pair={pair}
           watch={s.watch}
-          toggle={(id) =>
+          toggle={(id) => {
+            if (selected.includes(id)) select(selected.filter((m) => m !== id));
             setSettings((p) =>
               p.watch.includes(id) ? removeModels(p, [id]) : addModels(p, [id]),
-            )
-          }
+            );
+          }}
         />
       )}
       {panel === "theme" && (
@@ -572,6 +656,7 @@ function Workspace({
             {...dialog}
             item={panel.item}
             settings={s}
+            {...(rows.length === 1 ? { exports: { markdown, download } } : {})}
             patch={patch}
             remove={() => remove([panel.item.id])}
           />
@@ -633,14 +718,14 @@ function Workspace({
           </button>
         </Modal>
       )}
-      {notice && (
+      {notice && (!notice.undo || notice.undo.after === s) && (
         <aside className="toast" role="status">
           <Check />
           {notice.text}
           {notice.undo && (
             <button
               onClick={() => {
-                notice.undo?.();
+                notice.undo?.restore();
                 notify(undefined);
               }}
             >

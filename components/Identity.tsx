@@ -4,10 +4,12 @@ export function Identity({
   m,
   t,
   compact = false,
+  detail,
 }: {
   m: Item;
   t: Lang;
   compact?: boolean;
+  detail?: React.ReactNode;
 }) {
   const [name, icon] = brands[m.organization] ?? [m.organization];
   const mono = icon && !icon.includes("color");
@@ -26,7 +28,7 @@ export function Identity({
       </span>
       <span>
         <b>{modelLabel(m, t)}</b>
-        {!compact && <small>{name}</small>}
+        {!compact && <small>{detail ?? name}</small>}
       </span>
     </span>
   );

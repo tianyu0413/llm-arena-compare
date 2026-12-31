@@ -1,8 +1,29 @@
-import { useMemo, useState, useRef } from "react";
-import { Check, Plus, Search } from "lucide-react";
-import { matches, modelLabel, type Catalog, type Lang } from "@/lib/watch";
+import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  ArrowDownWideNarrow,
+  Check,
+  ChevronDown,
+  Plus,
+  Search,
+  X,
+} from "lucide-react";
+import { kinds } from "@/lib/arena";
+import {
+  boardName,
+  brands,
+  labels,
+  modelLabel,
+  type Catalog,
+  type Lang,
+  type Pair,
+} from "@/lib/watch";
+import { discover, indexCatalog, type Order } from "@/lib/discovery";
 import { Modal } from "./Modal";
 import { Identity } from "./Identity";
+
+const batch = 30;
+const price = (n: string | null) => (n == null ? "—" : "$" + n);
+const extras = ["priceInput", "priceOutput", "context"] as const;
 
 export function AddModels({
   t,
@@ -10,20 +31,61 @@ export function AddModels({
   all,
   watch,
   toggle,
+  pair,
 }: {
   t: Lang;
   close: () => void;
   all: Catalog;
   watch: string[];
   toggle: (id: string) => void;
+  pair: Pair;
 }) {
-  const [q, query] = useState("");
-  const [limit, setLimit] = useState(30);
+  const [query, setQuery] = useState("");
+  const [order, by] = useState<Order>(pair[0]);
+  const [both, requireBoth] = useState(false);
+  const [priced, requirePrice] = useState(false);
+  const [limit, setLimit] = useState(batch);
+  const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const results = useMemo(
-    () => [...all.values()].filter((m) => matches(m, q)),
-    [all, q],
+  const index = useMemo(() => indexCatalog(all), [all]);
+  const priceOrder = order === "priceInput" || order === "priceOutput";
+  const visible = useMemo<Pair>(
+    () =>
+      pair.includes(order as Pair[number]) || priceOrder || order === "context"
+        ? pair
+        : [order, pair[0]],
+    [order, pair, priceOrder],
   );
+  const results = useMemo(
+    () => discover(index, { query, order, both, priced, pair: visible }),
+    [index, query, order, both, priced, visible],
+  );
+  const rankNames = labels(t, pair);
+  const watched = new Set(watch);
+  const reset = () => {
+    setLimit(batch);
+    list.current?.scrollTo(0, 0);
+  };
+  function next(e: KeyboardEvent, from = -1) {
+    if (e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+    const first = results[0];
+    if (!first) return;
+    if (e.key === "Enter" && from === -1) {
+      e.preventDefault();
+      if (query.trim() && !first.ambiguous && !watched.has(first.id)) {
+        toggle(first.id);
+        input.current?.select();
+      } else list.current?.querySelector<HTMLButtonElement>(".result")?.focus();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const to = from + (e.key === "ArrowDown" ? 1 : -1);
+      if (to < 0) input.current?.focus();
+      else
+        list.current
+          ?.querySelectorAll<HTMLButtonElement>("button")
+          [to]?.focus();
+    }
+  }
   return (
     <Modal
       {...{ t, close }}
@@ -34,7 +96,7 @@ export function AddModels({
         <Search />
         <input
           type="search"
-          value={q}
+          value={query}
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
@@ -43,68 +105,197 @@ export function AddModels({
             "搜索型号、厂商或别名",
             "Search model, provider or alias",
           )}
+          ref={input}
+          onKeyDown={(e) => next(e)}
           onChange={(e) => {
-            query(e.target.value);
-            setLimit(30);
-            list.current?.scrollTo(0, 0);
+            setQuery(e.target.value);
+            reset();
           }}
         />
       </label>
-      <div className="search-count" role="status">
-        {t("找到 " + results.length + " 个模型", results.length + " models")} ·{" "}
-        {t("已自选 ", "Watching ")}
-        {watch.length}
+      <div className="discovery">
+        <label className="discovery-order">
+          <ArrowDownWideNarrow />
+          <select
+            aria-label={t("结果排序", "Sort results")}
+            value={order}
+            onChange={(e) => {
+              by(e.target.value as Order);
+              reset();
+            }}
+          >
+            {[...new Set([...pair, ...kinds])].map((k) => (
+              <option key={k} value={k}>
+                {boardName(t, k) + t("排名", " rank")}
+              </option>
+            ))}
+            {extras.map((k) => (
+              <option key={k} value={k}>
+                {rankNames[k]} {k === "context" ? "↓" : "↑"}
+              </option>
+            ))}
+          </select>
+          <ChevronDown />
+        </label>
+        <label title={visible.map((k) => boardName(t, k)).join(" + ")}>
+          <input
+            type="checkbox"
+            checked={both}
+            onChange={(e) => {
+              requireBoth(e.target.checked);
+              reset();
+            }}
+          />
+          {t("双榜都有", "Both boards")}
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={priced}
+            onChange={(e) => {
+              requirePrice(e.target.checked);
+              reset();
+            }}
+          />
+          {t("有报价", "Priced")}
+        </label>
+      </div>
+      <div className="search-count">
+        <span role="status">
+          {t(results.length + " 个结果", results.length + " matches")}
+        </span>
+        <span>
+          {order === "context"
+            ? t("上下文 · Token", "Context · tokens")
+            : t(
+                "输入 / 输出 · 美元每百万 Token",
+                "Input / output · USD per 1M",
+              )}
+        </span>
       </div>
       <div className="results" ref={list}>
-        {results.slice(0, limit).map((m) => {
-          const has = watch.includes(m.id);
+        {results.slice(0, limit).map((m, i) => {
+          const has = watched.has(m.id);
+          const available = visible.some((k) => m[k])
+            ? visible
+            : kinds.filter((k) => m[k]);
+          const facts = m.ambiguous
+            ? t("同名条目，按榜单区分", "Same name · separate entry")
+            : available
+                .map((k) => boardName(t, k) + (m[k] ? " #" + m[k]?.rank : " —"))
+                .join(" · ");
+          const pricing = price(m.priceInput) + " / " + price(m.priceOutput);
+          const value =
+            order === "context"
+              ? m.context
+                ? Number(m.context).toLocaleString("en-US")
+                : "—"
+              : m.priceInput || m.priceOutput
+                ? pricing
+                : "—";
+          const desc = "facts-" + i;
           return (
             <button
               className="result"
               key={m.id}
               aria-pressed={has}
               onClick={() => toggle(m.id)}
+              onKeyDown={(e) => next(e, i)}
+              data-result={m.id}
               aria-label={
                 (has ? t("移除 ", "Remove ") : t("添加 ", "Add ")) +
                 modelLabel(m, t)
               }
+              aria-describedby={desc}
             >
-              <Identity m={m} t={t} />
-              <span>
+              <Identity
+                m={m}
+                t={t}
+                detail={
+                  <span id={desc}>
+                    {brands[m.organization]?.[0] ?? m.organization} · {facts}
+                    <span className="sr-only"> · {value}</span>
+                  </span>
+                }
+              />
+              <span
+                className="result-value"
+                data-empty={value === "—"}
+                aria-hidden="true"
+              >
+                {value}
+              </span>
+              <span
+                className="result-action"
+                title={
+                  has
+                    ? t("从自选移除", "Remove from watchlist")
+                    : t("加入自选", "Add to watchlist")
+                }
+              >
                 {has ? (
                   <>
                     <Check />
-                    {t("已自选", "Added")}
+                    <X />
                   </>
                 ) : (
-                  <>
-                    <Plus />
-                    {t("添加", "Add")}
-                  </>
+                  <Plus />
                 )}
               </span>
             </button>
           );
         })}
         {!results.length && (
-          <p className="empty-search">
-            {t(
-              "没有匹配的模型，试试厂商或系列名称。",
-              "No matches. Try a provider or model family.",
+          <div className="empty-search">
+            <p>{t("没有符合条件的模型", "No matching models")}</p>
+            {both || priced ? (
+              <button
+                className="plain"
+                onClick={() => {
+                  requireBoth(false);
+                  requirePrice(false);
+                  reset();
+                }}
+              >
+                {t("清除筛选条件", "Clear filters")}
+              </button>
+            ) : (
+              <small>
+                {t(
+                  "试试只输入厂商或系列名称",
+                  "Try a provider or model family",
+                )}
+              </small>
             )}
-          </p>
+          </div>
         )}
         {results.length > limit && (
           <button
             className="plain load-more"
-            onClick={() => setLimit(limit + 40)}
+            onKeyDown={(e) => next(e, limit)}
+            onClick={(event) => {
+              setLimit((n) => n + batch);
+              if (event.detail === 0)
+                requestAnimationFrame(() => {
+                  list.current
+                    ?.querySelectorAll<HTMLButtonElement>(".result")
+                    [limit]?.focus();
+                });
+            }}
           >
             {t("显示更多", "Show more")}
           </button>
         )}
       </div>
       <div className="dialog-actions">
-        <small>{t("自选会保存在此浏览器中", "Saved in this browser")}</small>
+        <small role="status">
+          {t("已自选 " + watch.length + " 个", "Watching " + watch.length)}
+          {watch.length > 0 && (
+            <span className="remove-hint">
+              {t(" · 再点可移除", " · Tap again to remove")}
+            </span>
+          )}
+        </small>
         <button className="primary" onClick={close}>
           {t("完成", "Done")}
         </button>
