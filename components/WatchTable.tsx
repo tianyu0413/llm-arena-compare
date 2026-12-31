@@ -27,6 +27,7 @@ import { displayScore } from "@/lib/comparison";
 import { Identity } from "./Identity";
 import { Pricing, price, ProviderNote, rateLabel, RateLink } from "./Pricing";
 import { anchorSelection, positionList } from "./listPosition";
+import { MissingValue } from "./MissingValue";
 import styles from "./WatchTable.module.css";
 
 type Props = {
@@ -134,14 +135,13 @@ function Metric({ m, c, t, pair, boards, exact }: MetricProps) {
         {m.ambiguous && pairColumn[c] ? (
           t("未匹配", "No match")
         ) : (
-          <>
-            <span aria-hidden="true">—</span>
-            <span className="sr-only">
-              {pairColumn[c]
+          <MissingValue
+            label={
+              pairColumn[c]
                 ? t("未上榜", "Unranked")
-                : t("暂无数据", "Unavailable")}
-            </span>
-          </>
+                : t("暂无数据", "Unavailable")
+            }
+          />
         )}
       </span>
     );
@@ -187,7 +187,7 @@ function Metric({ m, c, t, pair, boards, exact }: MetricProps) {
       </span>
     );
   if (c === "priceInput" || c === "priceOutput")
-    return <span title={rateLabel(m, t) ?? m.router}>{price(m[c])}</span>;
+    return <span title={rateLabel(m, t) ?? m.router}>{price(m[c], t)}</span>;
   return numeric.format(n);
 }
 

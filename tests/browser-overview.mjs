@@ -22,6 +22,13 @@ export async function verifyOverview({
     return row ? Math.round(row[2] * 10) / 10 : null;
   };
   async function assertData(ids) {
+    // Long matrices should scroll inside their own region. Hidden labels
+    // in off-screen columns must not widen the dialog itself.
+    assert.ok(
+      await page
+        .locator("dialog[open]")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    );
     const values = await page
       .locator("dialog table tbody tr")
       .evaluateAll((trs) =>
@@ -83,6 +90,12 @@ export async function verifyOverview({
   await open();
   await table.waitFor();
   await assertData(saved);
+  const missing = table.locator("td:not([data-value])").first();
+  if (await missing.count())
+    assert.match(await missing.ariaSnapshot(), /未上榜|未匹配|暂无数据/);
+  const conditional = measure("priceInput").locator("td:has(sup)").first();
+  if (await conditional.count())
+    assert.match(await conditional.ariaSnapshot(), /另有分档|另有分时/);
   await shot("overview-desktop");
   await dismiss();
 
@@ -103,6 +116,9 @@ export async function verifyOverview({
         .locator("li[data-value]")
         .evaluateAll((els) => els.map((e) => Number(e.dataset.value))),
       coded,
+    );
+    assert.ok(
+      (await measure("coding").ariaSnapshot()).includes(raw.boards.coding.date),
     );
     await shot("overview-" + width);
     await list.evaluate((e) => {

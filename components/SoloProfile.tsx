@@ -13,6 +13,7 @@ import {
 } from "@/lib/watch";
 import { Identity } from "./Identity";
 import { Pricing, price, rateLabel, RateLink, ProviderNote } from "./Pricing";
+import { MissingValue } from "./MissingValue";
 import styles from "./SoloProfile.module.css";
 
 type Props = {
@@ -42,15 +43,21 @@ function PricingSummary({ item, t }: Pick<Props, "item" | "t">) {
       <dl className={styles.rates}>
         <div>
           <dt>{input}</dt>
-          <dd>{price(item.priceInput)}</dd>
+          <dd>{price(item.priceInput, t)}</dd>
         </div>
         <div>
           <dt>{output}</dt>
-          <dd>{price(item.priceOutput)}</dd>
+          <dd>{price(item.priceOutput, t)}</dd>
         </div>
         <div>
           <dt>{t("上下文上限", "Context limit")}</dt>
-          <dd>{item.context ? number.format(+item.context) : "—"}</dd>
+          <dd>
+            {item.context ? (
+              number.format(+item.context)
+            ) : (
+              <MissingValue label={t("暂无数据", "Unavailable")} />
+            )}
+          </dd>
         </div>
       </dl>
       <div className={styles.unit}>
@@ -80,7 +87,10 @@ function Change({
   date: string | null;
   t: Lang;
 }) {
-  if (change == null || !date) return <>—</>;
+  if (change == null || !date)
+    return (
+      <MissingValue label={t("无可比排名", "No comparable previous rank")} />
+    );
   const text =
     change > 0
       ? t("上升 ", "Up ") + change
@@ -205,9 +215,19 @@ export function SoloProfile({
                     date={board.previousDate}
                   />
                 </td>
-                <td>{model ? displayScore(model.score).toFixed(1) : "—"}</td>
                 <td>
-                  {model?.votes == null ? "—" : number.format(model.votes)}
+                  {model ? (
+                    displayScore(model.score).toFixed(1)
+                  ) : (
+                    <MissingValue label={t("暂无分数", "Score unavailable")} />
+                  )}
+                </td>
+                <td>
+                  {model?.votes == null ? (
+                    <MissingValue label={t("暂无票数", "Votes unavailable")} />
+                  ) : (
+                    number.format(model.votes)
+                  )}
                 </td>
               </tr>
             );

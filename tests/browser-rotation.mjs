@@ -1,3 +1,4 @@
+import { trackPageErrors } from "./browser-errors.mjs";
 import assert from "node:assert/strict";
 
 export async function verifyChartRotation({ browser, base, raw, save }) {
@@ -16,7 +17,7 @@ export async function verifyChartRotation({ browser, base, raw, save }) {
     reducedMotion: "reduce",
   });
   const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  await trackPageErrors(page, errors);
   const chart = page.locator('figure[data-board="text"]');
   const more = chart.getByRole("button", { name: "查看更多模型" });
 
@@ -70,17 +71,6 @@ export async function verifyChartRotation({ browser, base, raw, save }) {
   }
 
   try {
-    // Chromium reports observer re-entry on window, not always as a
-    // Playwright pageerror. Track it through both selection and rotation.
-    await page.exposeFunction("recordResizeFailure", (message) => {
-      errors.push(message);
-    });
-    await page.addInitScript(() => {
-      window.addEventListener("error", (event) => {
-        if (event.message?.includes("ResizeObserver"))
-          window.recordResizeFailure(event.message);
-      });
-    });
     await page.addInitScript(
       (ids) =>
         localStorage.setItem("llm-arena-compare:watch.v2", JSON.stringify(ids)),

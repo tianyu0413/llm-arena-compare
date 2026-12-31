@@ -1,3 +1,4 @@
+import { trackPageErrors } from "./browser-errors.mjs";
 import assert from "node:assert/strict";
 
 export async function verifyRates({ browser, base, raw, save }) {
@@ -11,7 +12,7 @@ export async function verifyRates({ browser, base, raw, save }) {
   });
   const p = await context.newPage();
   const errors = [];
-  p.on("pageerror", (e) => errors.push(e.message));
+  await trackPageErrors(p, errors);
   const q = (s) => p.locator(s);
   const button = (name) => p.getByRole("button", { name, exact: true });
   const body = q("dialog [data-mode]");
@@ -57,22 +58,44 @@ export async function verifyRates({ browser, base, raw, save }) {
         text: n.innerText,
         route: n.querySelector("a")?.href,
         over: n.scrollWidth > n.clientWidth + 1,
+        headings: [...n.querySelectorAll("td[headers]")].map((td) =>
+          td.headers.split(" ").map((key) => {
+            const h = document.getElementById(key);
+            if (h.scope === "row")
+              return [h.scope, h === td.parentElement.cells[0]];
+            return [
+              h.scope,
+              h.closest("tbody")?.dataset.rateModel ?? h.textContent,
+            ];
+          }),
+        ),
       })),
     );
     assert.deepEqual(
       cards.map((c) => c.id),
       models.map((m) => m.id),
     );
-    cards.forEach(({ text, route, over }, i) => {
+    cards.forEach(({ text, route, over, headings }, i) => {
       const m = models[i];
       assert.equal(route, "https://openrouter.ai/" + m.router);
       assert.equal(over, false);
-      for (const r of [m, ...(m.priceTiers ?? []), ...(m.timeRates ?? [])]) {
+      const rates = [m, ...(m.priceTiers ?? []), ...(m.timeRates ?? [])];
+      assert.equal(headings.length, rates.length * 2);
+      for (const [index, headers] of headings.entries()) {
+        assert.deepEqual(headers, [
+          ["rowgroup", m.id],
+          ["row", true],
+          ["col", index % 2 ? "输出价" : "输入价"],
+        ]);
+      }
+      for (const r of rates) {
         for (const v of [r.priceInput, r.priceOutput])
           if (v) assert.ok(text.includes("$" + v));
         if (r.minPromptTokens)
           assert.ok(
-            text.includes("> " + r.minPromptTokens.toLocaleString("en-US")),
+            text.includes(
+              "输入超过 " + r.minPromptTokens.toLocaleString("en-US"),
+            ),
           );
         if (r.utcStart) {
           assert.ok(

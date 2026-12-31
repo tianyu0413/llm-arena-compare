@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, useRef } from "react";
+import { useId, useLayoutEffect, useState, useRef } from "react";
 import {
   ArrowLeft,
   ChevronDown,
@@ -19,6 +19,8 @@ import {
 } from "@/lib/watch";
 import { Modal } from "./Modal";
 import { price, rateRows, RateLink, timeNote } from "./Pricing";
+import { MissingValue } from "./MissingValue";
+import { fitOnResize } from "./fitOnResize";
 import styles from "./Overview.module.css";
 
 type Props = {
@@ -67,7 +69,8 @@ function Heading({ row, boards, t }: Group & { row: OverviewRow }) {
           title={board.date}
           className={board.stale ? "warning" : ""}
         >
-          {board.date.slice(5)}
+          <span aria-hidden="true">{board.date.slice(5)}</span>
+          <span className="sr-only">{board.date}</span>
           {board.stale ? t(" 旧", " old") : ""}
         </time>
       ) : (
@@ -100,51 +103,111 @@ function rateTitle(items: Item[], t: Lang) {
     : t("分时价", "Time-based rates");
 }
 
+function PriceMark({ items, t }: Pick<Props, "items" | "t">) {
+  if (!items.some(conditional)) return null;
+  return (
+    <>
+      <sup aria-hidden="true">*</sup>
+      <span className="sr-only">
+        {t("另有", "Also available · ") + rateTitle(items, t)}
+      </span>
+    </>
+  );
+}
+
+function Reading({
+  row,
+  entry,
+  t,
+}: {
+  row: OverviewRow;
+  entry: Entry;
+  t: Lang;
+}) {
+  if (entry.text === undefined) {
+    const label = !row.score
+      ? t("暂无数据", "Unavailable")
+      : entry.item.ambiguous
+        ? t("未匹配", "Unmatched")
+        : t("未上榜", "Unranked");
+    return <MissingValue label={label} />;
+  }
+  return (
+    <>
+      {entry.text}
+      {row.cost && <PriceMark items={[entry.item]} t={t} />}
+    </>
+  );
+}
+
 function ComparisonRates({
   items,
   t,
   colors,
 }: Pick<Props, "items" | "t" | "colors">) {
+  const prefix = useId();
+  const input = prefix + "-in";
+  const output = prefix + "-out";
   return (
     <div className={styles.schedules}>
       <table
-        aria-label={t("不同计费条件下的参考价", "Prices by billing condition")}
+        aria-label={t(
+          "不同计费条件下的参考价，美元 / 百万 Token",
+          "Prices by billing condition, USD per million tokens",
+        )}
       >
         <thead>
           <tr>
             <th scope="col">{t("美元 / 百万 Token", "USD / 1M tokens")}</th>
-            <th scope="col">{t("输入价", "Input")}</th>
-            <th scope="col">{t("输出价", "Output")}</th>
+            <th scope="col" id={input}>
+              {t("输入价", "Input")}
+            </th>
+            <th scope="col" id={output}>
+              {t("输出价", "Output")}
+            </th>
           </tr>
         </thead>
-        {items.map((item) => (
-          <tbody key={item.id} data-rate-model={item.id}>
-            <tr>
-              <th colSpan={3} scope="rowgroup">
-                <div className={styles.rateName}>
-                  <b>
-                    <Name item={item} t={t} colors={colors} />
-                  </b>
-                  {item.router && <RateLink short router={item.router} />}
-                </div>
-              </th>
-            </tr>
-            {rateRows(item, t, true).map(({ title, rate }) => (
-              <tr key={title}>
-                <th scope="row">{title}</th>
-                <td>{price(rate.priceInput)}</td>
-                <td>{price(rate.priceOutput)}</td>
-              </tr>
-            ))}
-            {!!item.timeRates?.length && (
+        {items.map((item, index) => {
+          const model = prefix + "-" + index;
+          return (
+            <tbody key={item.id} data-rate-model={item.id}>
               <tr>
-                <td colSpan={3}>
-                  <small>{timeNote(t)}</small>
-                </td>
+                <th colSpan={3} scope="rowgroup" id={model}>
+                  <div className={styles.rateName}>
+                    <b>
+                      <Name item={item} t={t} colors={colors} />
+                    </b>
+                    {item.router && <RateLink short router={item.router} />}
+                  </div>
+                </th>
               </tr>
-            )}
-          </tbody>
-        ))}
+              {rateRows(item, t, true).map(({ title, rate }, row) => {
+                // Conditions repeat across models. Name both row headers
+                // and the price column, including after a spanning heading.
+                const condition = model + "-" + row;
+                const group = model + " " + condition + " ";
+                return (
+                  <tr key={title}>
+                    <th scope="row" id={condition}>
+                      {title}
+                    </th>
+                    <td headers={group + input}>{price(rate.priceInput, t)}</td>
+                    <td headers={group + output}>
+                      {price(rate.priceOutput, t)}
+                    </td>
+                  </tr>
+                );
+              })}
+              {!!item.timeRates?.length && (
+                <tr>
+                  <td colSpan={3}>
+                    <small>{timeNote(t)}</small>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          );
+        })}
       </table>
     </div>
   );
@@ -168,7 +231,7 @@ function Pager({ count, t, long }: { count: number; t: Lang; long: boolean }) {
           : { first, places: slots },
       );
     }
-    const observer = new ResizeObserver(() => {
+    const stop = fitOnResize(host, () => {
       const width = host.clientWidth;
       if (!width) return;
       const frozen = width >= 580 ? 118 : width < 335 ? 70 : 80;
@@ -184,10 +247,9 @@ function Pager({ count, t, long }: { count: number; t: Lang; long: boolean }) {
       });
       track();
     });
-    observer.observe(host);
     host.addEventListener("scroll", track, { passive: true });
     return () => {
-      observer.disconnect();
+      stop();
       host.removeEventListener("scroll", track);
     };
   }, [count, long]);
@@ -274,10 +336,7 @@ function Matrix({
                 >
                   <span className={styles.reading}>
                     {e.rank && <span className={styles.rank}>#{e.rank}</span>}
-                    {e.text ?? "—"}
-                    {row.cost &&
-                      e.value !== undefined &&
-                      conditional(e.item) && <sup>*</sup>}
+                    <Reading row={row} entry={e} t={t} />
                   </span>
                   {note && <small>{note}</small>}
                 </td>
@@ -338,9 +397,7 @@ function Summary({ row, ...group }: Group & { row: OverviewRow }) {
             <>
               <b>
                 {lead.text}
-                {cost && leaders.some((e) => conditional(e.item)) && (
-                  <sup>*</sup>
-                )}
+                {cost && <PriceMark items={leaders.map((e) => e.item)} t={t} />}
               </b>
               <small>
                 {!comparable
@@ -380,10 +437,7 @@ function Summary({ row, ...group }: Group & { row: OverviewRow }) {
                 <Name item={e.item} {...group} />
                 {e.rank && <span className={styles.place}>#{e.rank}</span>}
                 <b>
-                  {e.text ?? "—"}
-                  {cost && e.value !== undefined && conditional(e.item) && (
-                    <sup>*</sup>
-                  )}
+                  <Reading row={row} entry={e} t={t} />
                 </b>
                 {!context && (
                   <span className={styles.delta}>{hint(row, e, t)}</span>
@@ -504,7 +558,7 @@ export function Overview({
                 )
               : t(
                   "分差对比本组各榜最高分，价差对比最低基础价。",
-                  "Gaps to the highest score or lowest base price in each row.",
+                  "Gaps to each row’s top score or lowest base price.",
                 )}
           </p>
           {count > 2 && (
@@ -560,7 +614,7 @@ export function Overview({
               onClick={toggleRates}
               className={styles.rateTrigger}
             >
-              * {t("查看", "")}
+              <span aria-hidden="true">*</span> {t("查看", "")}
               {title} ({conditionalItems.length}) <ChevronRight />
             </button>
           </>

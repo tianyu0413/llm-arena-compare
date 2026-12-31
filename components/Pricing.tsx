@@ -1,11 +1,16 @@
 import { ExternalLink } from "lucide-react";
 import type { Item, Lang } from "@/lib/watch";
+import { MissingValue } from "./MissingValue";
 import styles from "./Pricing.module.css";
 
 const number = new Intl.NumberFormat("en-US");
 
-export const price = (value: string | null) =>
-  value === null ? "—" : "$" + value;
+export const price = (value: string | null, t: Lang) =>
+  value === null ? (
+    <MissingValue label={t("暂无报价", "No price available")} />
+  ) : (
+    "$" + value
+  );
 
 export function RateLink({
   router,
@@ -40,7 +45,7 @@ export function rateRows(item: Item, t: Lang, withBase: boolean) {
     ...(withBase ? [{ title: t("基础价格", "Base price"), rate: item }] : []),
     ...(item.priceTiers ?? []).map((rate) => ({
       title:
-        t("输入 > ", "Prompt > ") +
+        t("输入超过 ", "Input over ") +
         number.format(rate.minPromptTokens) +
         t(" Token", " tokens"),
       rate,
@@ -87,10 +92,10 @@ export function Pricing({ item, t, withBase = false }: Props) {
         <div key={title} className={styles.entry}>
           <span>{title}</span>
           <span>
-            {t("输入价", "Input")} {price(rate.priceInput)}
+            {t("输入价", "Input")} {price(rate.priceInput, t)}
           </span>
           <span>
-            {t("输出价", "Output")} {price(rate.priceOutput)}
+            {t("输出价", "Output")} {price(rate.priceOutput, t)}
           </span>
         </div>
       ))}

@@ -18,6 +18,7 @@ import {
   type Lang,
   type Pair,
 } from "@/lib/watch";
+import { fitOnResize } from "./fitOnResize";
 import styles from "./ScoreComparison.module.css";
 
 type Props = {
@@ -99,23 +100,10 @@ function useChartScroll(group: string, long: boolean) {
         node.scrollTo({ left: target, behavior: "instant" });
       inspect();
     };
-    // A shorter comparison changes the label layout and therefore the
-    // viewport's height. Fit it before paint. On rotation, changing that
-    // height inside the resize callback can re-enter WebKit's observer.
-    fit();
-    let frame = 0;
-    const observer = new ResizeObserver(() => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        fit();
-      });
-    });
-    observer.observe(node);
+    const stop = fitOnResize(node, fit);
     node.addEventListener("scroll", inspect);
     return () => {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
+      stop();
       node.removeEventListener("scroll", inspect);
     };
   }, [group, long]);

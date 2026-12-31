@@ -1,3 +1,4 @@
+import { trackPageErrors } from "./browser-errors.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
@@ -22,7 +23,7 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(30000);
   const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  await trackPageErrors(page, errors);
   const button = (name) => page.getByRole("button", { name, exact: true });
   const click = (name) => button(name).click();
   const check = (name) =>
