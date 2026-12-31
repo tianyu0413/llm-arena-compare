@@ -38,6 +38,118 @@
   font-size: 12px;
   line-height: 1.5;
 }
+.rateTrigger,
+.rateHeader button {
+  color: var(--accent);
+  font-weight: 570;
+}
+.rateTrigger {
+  display: inline-flex;
+  vertical-align: baseline;
+  font-size: inherit;
+  min-height: 24px;
+  gap: 2px;
+  white-space: nowrap;
+}
+.rateTrigger:hover {
+  text-decoration: underline;
+}
+.rateTrigger svg,
+.rateName svg {
+  width: 13px;
+  height: 13px;
+}
+.rateHeader button {
+  outline-offset: -2px;
+  margin-left: -6px;
+  min-height: 34px;
+}
+.schedules {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-block: 1px solid var(--line);
+}
+.schedules table {
+  width: 100%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.schedules :is(th, td) {
+  padding: 3px 7px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.schedules :is(th, td):first-child {
+  text-align: left;
+}
+.schedules thead th {
+  background: var(--wash);
+  color: var(--sub);
+  padding-block: 8px;
+  font-size: 12px;
+  position: sticky;
+  top: 0;
+}
+.schedules thead th:first-child {
+  width: 55%;
+}
+.schedules tbody tr:first-child th {
+  padding-top: 11px;
+}
+.schedules tbody + tbody tr:first-child th {
+  border-top: 1px solid var(--line);
+}
+.schedules tbody th[scope="row"] {
+  font-weight: 420;
+  color: var(--sub);
+}
+.schedules tbody tr:last-child > * {
+  padding-bottom: 11px;
+}
+.schedules a {
+  scroll-margin-top: 64px;
+}
+.rateName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 12px;
+  justify-content: space-between;
+}
+.rateName b {
+  font-weight: 620;
+}
+.rateName a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  color: var(--accent);
+  font-size: 12px;
+}
+@media (max-width: 580px) {
+  .rateName {
+    font-size: 13px;
+  }
+  .schedules table {
+    font-size: 13px;
+  }
+  .schedules :is(th, td) {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 365px) {
+  .schedules table,
+  .schedules thead th {
+    font-size: 12px;
+  }
+  .schedules :is(th, td) {
+    padding-inline: 2px;
+  }
+}
 .body {
   overflow: auto;
   min-height: 65px;

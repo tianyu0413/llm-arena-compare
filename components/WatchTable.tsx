@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -25,6 +25,7 @@ import { kinds } from "@/lib/arena";
 import { displayScore } from "@/lib/comparison";
 import { Identity } from "./Identity";
 import { Pricing, price, ProviderNote, rateLabel, RateLink } from "./Pricing";
+import { anchorSelection, positionList } from "./listPosition";
 import styles from "./WatchTable.module.css";
 
 type Props = {
@@ -79,48 +80,6 @@ export function narrowColumns(visible: readonly Column[], sort?: Column) {
     if (shown.size === 2) break;
   }
   return shown;
-}
-
-// Selecting changes the height of the charts and inserts a sticky toolbar
-// above the table. Preserve the touched/focused row through the next layout
-// and the charts' resize pass, but yield immediately to user scrolling.
-function anchorSelection(input: HTMLInputElement) {
-  // When both plots fit side by side, removing a long label can lift
-  // the next checkbox by a full row. Reserve the existing plot space
-  // during selection. Never pan a dashboard that fits the viewport.
-  if (!window.scrollY) {
-    const plots = input
-      .closest("main")
-      ?.querySelector<HTMLElement>("[data-plots]");
-    if (plots && plots.clientWidth >= 840) {
-      plots.style.setProperty(
-        "--selection-height",
-        plots.getBoundingClientRect().height + "px",
-      );
-      return;
-    }
-  }
-  const start = input.getBoundingClientRect().top;
-  const observer = new AbortController();
-  const stop = () => observer.abort();
-  for (const name of ["touchmove", "wheel", "keydown", "pointerdown"]) {
-    window.addEventListener(name, stop, {
-      signal: observer.signal,
-      passive: true,
-    });
-  }
-  let frames = 2;
-  function align() {
-    if (!input.isConnected || observer.signal.aborted) return stop();
-    const bar = input.closest("main")?.querySelector<HTMLElement>(".bulk");
-    const target = bar ? Math.max(start, bar.offsetHeight + 8) : start;
-    const delta = input.getBoundingClientRect().top - target;
-    if (Math.abs(delta) >= 0.5)
-      window.scrollBy({ top: delta, behavior: "instant" });
-    if (--frames) requestAnimationFrame(align);
-    else stop();
-  }
-  requestAnimationFrame(align);
 }
 
 // A model can appear exclusively on other boards. Show where it is
@@ -334,6 +293,21 @@ export function WatchTable({
   reverse,
 }: Props) {
   const [expanded, setExpanded] = useState<string[]>([]);
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const sheet = root.current!;
+    const table = sheet.querySelector("table")!;
+    const measure = () =>
+      sheet.toggleAttribute(
+        "data-fits",
+        table.offsetWidth <= sheet.clientWidth,
+      );
+    const observer = new ResizeObserver(measure);
+    observer.observe(sheet);
+    observer.observe(table);
+    measure();
+    return () => observer.disconnect();
+  }, []);
   const names = labels(t, pair);
   const narrow = narrowColumns(visible, sort);
   const sortOptions: readonly Column[] = prices
@@ -351,7 +325,12 @@ export function WatchTable({
   });
   const SortArrow = direction === 1 ? ArrowUp : ArrowDown;
   return (
-    <div className={styles.sheet + " sheet"} data-prices={prices}>
+    <div
+      ref={root}
+      className={styles.sheet + " sheet"}
+      data-prices={prices}
+      data-dense={visible.length >= 8 ? "" : undefined}
+    >
       <div className={styles.scroller}>
         <table
           aria-label={
@@ -394,11 +373,11 @@ export function WatchTable({
                       <select
                         value={sort ?? ""}
                         aria-label={t("排序", "Sort")}
-                        onChange={(e) =>
-                          e.target.value
-                            ? onSort(e.target.value as Column)
-                            : reset?.()
-                        }
+                        onChange={(e) => {
+                          positionList(e.currentTarget);
+                          if (e.target.value) onSort(e.target.value as Column);
+                          else reset?.();
+                        }}
                       >
                         <option value="">
                           {prices
@@ -416,7 +395,10 @@ export function WatchTable({
                       <button
                         type="button"
                         aria-label={t("反转排序", "Reverse sort")}
-                        onClick={reverse}
+                        onClick={(e) => {
+                          positionList(e.currentTarget);
+                          reverse();
+                        }}
                       >
                         <SortArrow />
                       </button>
@@ -455,7 +437,10 @@ export function WatchTable({
                         type="button"
                         className={styles.sort}
                         aria-label={names[c]}
-                        onClick={() => onSort(c)}
+                        onClick={(e) => {
+                          positionList(e.currentTarget);
+                          onSort(c);
+                        }}
                       >
                         {text}
                         <Icon />

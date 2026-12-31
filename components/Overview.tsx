@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState, useRef } from "react";
 import {
+  ArrowLeft,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -17,6 +18,7 @@ import {
   type Lang,
 } from "@/lib/watch";
 import { Modal } from "./Modal";
+import { price, rateRows, RateLink, timeNote } from "./Pricing";
 import styles from "./Overview.module.css";
 
 type Props = {
@@ -89,6 +91,64 @@ function hint(row: OverviewRow, entry: Entry, t: Lang) {
 
 const conditional = (item: Item) =>
   !!(item.priceTiers?.length || item.timeRates?.length);
+
+function rateTitle(items: Item[], t: Lang) {
+  const time = items.some((item) => item.timeRates?.length);
+  if (!time) return t("分档价", "Price tiers");
+  return items.some((item) => item.priceTiers?.length)
+    ? t("分档与分时价", "Tiered & time-based rates")
+    : t("分时价", "Time-based rates");
+}
+
+function ComparisonRates({
+  items,
+  t,
+  colors,
+}: Pick<Props, "items" | "t" | "colors">) {
+  return (
+    <div className={styles.schedules}>
+      <table
+        aria-label={t("不同计费条件下的参考价", "Prices by billing condition")}
+      >
+        <thead>
+          <tr>
+            <th scope="col">{t("美元 / 百万 Token", "USD / 1M tokens")}</th>
+            <th scope="col">{t("输入价", "Input")}</th>
+            <th scope="col">{t("输出价", "Output")}</th>
+          </tr>
+        </thead>
+        {items.map((item) => (
+          <tbody key={item.id} data-rate-model={item.id}>
+            <tr>
+              <th colSpan={3} scope="rowgroup">
+                <div className={styles.rateName}>
+                  <b>
+                    <Name item={item} t={t} colors={colors} />
+                  </b>
+                  {item.router && <RateLink short router={item.router} />}
+                </div>
+              </th>
+            </tr>
+            {rateRows(item, t, true).map(({ title, rate }) => (
+              <tr key={title}>
+                <th scope="row">{title}</th>
+                <td>{price(rate.priceInput)}</td>
+                <td>{price(rate.priceOutput)}</td>
+              </tr>
+            ))}
+            {!!item.timeRates?.length && (
+              <tr>
+                <td colSpan={3}>
+                  <small>{timeNote(t)}</small>
+                </td>
+              </tr>
+            )}
+          </tbody>
+        ))}
+      </table>
+    </div>
+  );
+}
 
 // The first column stays visible. Page by whole model columns and leave
 // horizontal scrolling native for touch and trackpad users.
@@ -370,46 +430,102 @@ export function Overview({
   const order = priceFirst ? [...fields.slice(kinds.length), ...kinds] : fields;
   const rows = order.map((field) => overviewRow(items, field));
   const group = { boards, colors, t };
+  const conditionalItems = items.filter(conditional);
+  const [pricing, setPricing] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const region = useRef<HTMLDivElement>(null);
+  const inRates = useRef(false);
+  const title = rateTitle(conditionalItems, t);
+  // If another tab removes the last conditional rate, go back once.
+  // Undoing there must not reopen this subview or steal focus here.
+  if (pricing && !conditionalItems.length) setPricing(false);
+  useLayoutEffect(() => {
+    if (pricing === inRates.current) return;
+    inRates.current = pricing;
+    const focus = pricing ? back.current : (trigger.current ?? region.current);
+    focus?.focus({ preventScroll: true });
+  }, [pricing]);
+  // Keep the comparison mounted so returning preserves expanded rows,
+  // horizontal page and vertical scroll.
+  function toggleRates() {
+    setPricing(!pricing);
+  }
   return (
     <Modal
       t={t}
       close={close}
+      back={pricing ? toggleRates : undefined}
       title={
-        t("七榜对比", "Board comparison") +
-        " · " +
-        count +
-        t(" 个模型", " models")
+        pricing
+          ? title +
+            " · " +
+            conditionalItems.length +
+            t(" 个模型", conditionalItems.length === 1 ? " model" : " models")
+          : t("七榜对比", "Board comparison") +
+            " · " +
+            count +
+            t(" 个模型", " models")
       }
-      className={styles.panel + " " + (summary || count < 4 ? styles.slim : "")}
+      className={
+        styles.panel +
+        " " +
+        (pricing || summary || count < 4 ? styles.slim : "")
+      }
     >
-      <div className={styles.controls}>
-        <p>
-          {summary
-            ? t(
-                "本组最高分、最低基础价和前两名差距。",
-                "Top scores, lowest base prices and gaps to second place.",
-              )
-            : t(
-                "分差对比本组各榜最高分，价差对比最低基础价。",
-                "Gaps to the highest score or lowest base price in each row.",
-              )}
-        </p>
-        {count > 2 && (
-          <button
-            className="plain"
-            aria-label={
-              summary
-                ? t("按模型并排查看", "Show full table")
-                : t("查看各项领先者", "Show leaders")
-            }
-            onClick={() => setOverride(!summary)}
-          >
-            {summary ? <Columns3 /> : <Rows3 />}
-            {summary ? t("并排对比", "Table") : t("各项概览", "Leaders")}
-          </button>
-        )}
-      </div>
+      {pricing ? (
+        <>
+          <div className={styles.rateHeader}>
+            <button
+              ref={back}
+              className="plain"
+              type="button"
+              onClick={toggleRates}
+            >
+              <ArrowLeft />
+              {t("返回七榜对比", "Back to comparison")}
+            </button>
+          </div>
+          <ComparisonRates items={conditionalItems} {...{ t, colors }} />
+          <p className={styles.notes}>
+            {t(
+              "对比中的价差按基础价计算。输入长度或时段变化时，价格高低顺序可能改变。",
+              "Price gaps use base rates. A different input length or time of day can change which model costs less.",
+            )}
+          </p>
+        </>
+      ) : (
+        <div className={styles.controls}>
+          <p>
+            {summary
+              ? t(
+                  "本组最高分、最低基础价和前两名差距。",
+                  "Top scores, lowest base prices and gaps to second place.",
+                )
+              : t(
+                  "分差对比本组各榜最高分，价差对比最低基础价。",
+                  "Gaps to the highest score or lowest base price in each row.",
+                )}
+          </p>
+          {count > 2 && (
+            <button
+              className="plain"
+              aria-label={
+                summary
+                  ? t("按模型并排查看", "Show full table")
+                  : t("查看各项领先者", "Show leaders")
+              }
+              onClick={() => setOverride(!summary)}
+            >
+              {summary ? <Columns3 /> : <Rows3 />}
+              {summary ? t("并排对比", "Table") : t("各项概览", "Leaders")}
+            </button>
+          )}
+        </div>
+      )}
       <div
+        ref={region}
+        hidden={pricing}
         className={styles.body}
         key={summary ? "leader" : "table"}
         data-mode={summary ? "summary" : "matrix"}
@@ -424,7 +540,7 @@ export function Overview({
           <Matrix items={items} rows={rows} {...group} />
         )}
       </div>
-      <p className={styles.notes}>
+      <p className={styles.notes} hidden={pricing}>
         {rows.some((r) => r.score && r.leaders.length > 1)
           ? t(
               "同分指显示到一位小数时相同，名次取自 Arena。",
@@ -435,11 +551,20 @@ export function Overview({
           "基础价按每百万 Token 计，与上下文上限可能来自不同提供商。",
           "Base USD per million tokens. Context limits can vary by provider.",
         )}
-        {items.some(conditional) &&
-          t(
-            " * 有分档或分时价，详见模型明细。",
-            " * Tiered or time-based rates in model details.",
-          )}
+        {!!conditionalItems.length && (
+          <>
+            {" "}
+            <button
+              ref={trigger}
+              type="button"
+              onClick={toggleRates}
+              className={styles.rateTrigger}
+            >
+              * {t("查看", "")}
+              {title} ({conditionalItems.length}) <ChevronRight />
+            </button>
+          </>
+        )}
       </p>
     </Modal>
   );

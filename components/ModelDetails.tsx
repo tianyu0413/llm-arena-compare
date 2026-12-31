@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { Columns3 } from "lucide-react";
 import { nextSort, sorted, type Sort } from "@/lib/preferences";
 import { narrowColumns, WatchTable } from "./WatchTable";
+import { positionList } from "./listPosition";
 import { Movements } from "./Movements";
 import { SelectionBar } from "./Controls";
 
@@ -85,7 +86,12 @@ export function ModelDetails({ showColumns, actions, ...table }: Props) {
       ref={name === "prices" ? prices : name === "details" ? first : undefined}
       type="button"
       aria-pressed={view === name}
-      onClick={() => {
+      onClick={(event) => {
+        if (view === name) return;
+        positionList(
+          event.currentTarget,
+          name !== "changes" && view !== "changes",
+        );
         onHighlight("");
         choose(name);
       }}

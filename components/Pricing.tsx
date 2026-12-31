@@ -20,6 +20,7 @@ export function RateLink({
       target="_blank"
       rel="noopener noreferrer"
       title={router}
+      aria-label={short ? "OpenRouter · " + router : undefined}
     >
       {short ? "OpenRouter" : router} <ExternalLink />
     </a>
@@ -34,14 +35,8 @@ export function rateLabel(item: Item, t: Lang) {
   return item.priceTiers?.length ? t("分档价格", "Price tiers") : null;
 }
 
-type Props = { item: Item; t: Lang; withBase?: boolean };
-
-// The profile already prints base prices in its header. The expanded watch
-// row needs them here because price columns can be hidden.
-export function Pricing({ item, t, withBase = false }: Props) {
-  const label = rateLabel(item, t);
-  if (!label) return null;
-  const rows = [
+export function rateRows(item: Item, t: Lang, withBase: boolean) {
+  return [
     ...(withBase ? [{ title: t("基础价格", "Base price"), rate: item }] : []),
     ...(item.priceTiers ?? []).map((rate) => ({
       title:
@@ -59,6 +54,23 @@ export function Pricing({ item, t, withBase = false }: Props) {
       rate,
     })),
   ];
+}
+
+export function timeNote(t: Lang) {
+  return t(
+    "每日 UTC 时段，含开始时刻，不含结束时刻。",
+    "Daily UTC · start included, end excluded.",
+  );
+}
+
+type Props = { item: Item; t: Lang; withBase?: boolean };
+
+// The profile already prints base prices in its header. The expanded watch
+// row needs them here because price columns can be hidden.
+export function Pricing({ item, t, withBase = false }: Props) {
+  const label = rateLabel(item, t);
+  if (!label) return null;
+  const rows = rateRows(item, t, withBase);
   return (
     <div
       className={styles.schedule}
@@ -82,14 +94,7 @@ export function Pricing({ item, t, withBase = false }: Props) {
           </span>
         </div>
       ))}
-      {!!item.timeRates?.length && (
-        <small>
-          {t(
-            "每日 UTC 时段，含开始时刻，不含结束时刻。",
-            "Daily UTC · start included, end excluded.",
-          )}
-        </small>
-      )}
+      {!!item.timeRates?.length && <small>{timeNote(t)}</small>}
     </div>
   );
 }

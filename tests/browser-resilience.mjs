@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { verifyCalendar } from "./browser-calendar.mjs";
+import { verifyRates } from "./browser-rates.mjs";
+import { verifySticky } from "./browser-sticky.mjs";
 import { verifySelection } from "./browser-selection.mjs";
 import { verifyLinks } from "./browser-links.mjs";
 
@@ -375,6 +377,10 @@ try {
   console.log(
     "Selection order, fixed actions, long-list profiles and price matrix passed",
   );
+  await verifySticky({ browser, base, raw, save });
+  console.log("Long-list headers and sorting passed");
+  await verifyRates({ browser, base, raw, save });
+  console.log("Rate conditions and matrix position passed");
   await tabs();
   console.log("Two-tab edit and selection isolation passed");
   assert.deepEqual(errors, []);

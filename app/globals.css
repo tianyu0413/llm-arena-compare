@@ -342,9 +342,12 @@ header {
 .message button {
   margin-left: auto;
 }
+main {
+  --list-bar: 50px;
+}
 .details-heading {
   gap: 14px;
-  min-height: 50px;
+  min-height: var(--list-bar);
 }
 .views {
   display: flex;
@@ -437,15 +440,18 @@ footer button.plain {
 html:has(.with-selection) {
   scroll-padding-top: 62px;
 }
-/* The desktop selection replaces free space in the table heading.
-   On small screens only the controls stay above the scrolling rows. */
+/* One fixed row above the column labels. On phones the action bar
+   takes the place of the view switcher while a selection is active. */
 main > .bulk,
-.details-heading:has(.bulk) {
+main:not(:has(> .bulk)) > .details-heading {
   position: sticky;
   top: 0;
   z-index: 2;
   background: var(--bg);
-  min-height: 50px;
+}
+main > .bulk,
+.details-heading:has(.bulk) {
+  min-height: var(--list-bar);
   border-bottom: 1px solid var(--line);
 }
 .details-heading:has(.bulk) .views {
@@ -731,7 +737,11 @@ main > .bulk .clear-selection {
     max-width: 100%;
     font-size: 12px;
   }
+  main:not(.with-selection) {
+    --list-bar: 44px;
+  }
   .details-heading {
+    /* The separate selection bar gets 50px. Keep the view tabs steady. */
     min-height: 44px;
     gap: 8px;
   }

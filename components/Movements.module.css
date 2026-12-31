@@ -28,11 +28,8 @@
 }
 .sheet thead {
   position: sticky;
-  top: 0;
+  top: var(--list-bar);
   z-index: 1;
-}
-:global(.with-selection) .sheet thead {
-  top: 50px;
 }
 .sheet thead th {
   padding: 8px 2px;
@@ -51,7 +48,7 @@
 }
 .sheet [data-move],
 .sheet th button {
-  scroll-margin-top: 78px;
+  scroll-margin-top: calc(var(--list-bar) + 78px);
 }
 .sheet [data-move] th {
   font-weight: 600;
@@ -244,7 +241,7 @@
   }
   .sheet [data-move],
   .sheet th button {
-    scroll-margin-top: 38px;
+    scroll-margin-top: calc(var(--list-bar) + 38px);
   }
   .sheet thead th:first-child {
     position: absolute;

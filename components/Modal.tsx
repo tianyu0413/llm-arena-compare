@@ -7,6 +7,7 @@ export function Modal({
   close,
   children,
   t,
+  back,
   wide = false,
   className = "",
 }: {
@@ -14,6 +15,7 @@ export function Modal({
   close: () => void;
   children: ReactNode;
   t: Lang;
+  back?: () => void;
   wide?: boolean;
   className?: string;
 }) {
@@ -46,7 +48,7 @@ export function Modal({
       aria-labelledby={id}
       onCancel={(e) => {
         e.preventDefault();
-        close();
+        (back ?? close)();
       }}
       onPointerDown={(e) => {
         outside.current = e.target === ref.current;
