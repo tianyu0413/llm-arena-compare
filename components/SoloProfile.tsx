@@ -160,7 +160,7 @@ export function SoloProfile({
           <tr>
             <th scope="col">{t("榜单", "Board")}</th>
             <th scope="col">{t("全榜排名", "Rank")}</th>
-            <th scope="col">{t("较上期", "Change")}</th>
+            <th scope="col">{t("升降", "Change")}</th>
             <th scope="col">{t("分数", "Score")}</th>
             <th scope="col">{t("票数", "Votes")}</th>
           </tr>

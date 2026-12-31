@@ -9,7 +9,6 @@ import {
   Clock3,
   TableProperties,
   X,
-  Columns3,
   Link2,
   Plus,
   RefreshCw,
@@ -51,7 +50,7 @@ import {
   ManagePanel,
   SourcePanel,
 } from "./SettingsPanels";
-import { WatchTable } from "./WatchTable";
+import { ModelDetails } from "./ModelDetails";
 import { useSettings, useSnapshot } from "./useWorkspace";
 
 type Panel =
@@ -310,7 +309,6 @@ function Workspace({
     ? t("分享的对比", "Shared comparison")
     : t("我的自选", "My watchlist");
   const addLabel = t("添加模型", "Add models");
-  const cols = t("显示列", "Columns");
 
   function choose(ids: string[], pair: Pair) {
     if (legacy) leave();
@@ -500,7 +498,7 @@ function Workspace({
               items={chartItems}
               onBoard={(slot) => open({ slot })}
             />
-            {selected.length ? (
+            {!!selected.length && (
               <SelectionBar
                 {...{ t, share, download }}
                 count={selected.length}
@@ -517,28 +515,10 @@ function Workspace({
                 markdown={markdown}
                 remove={() => open("remove")}
               />
-            ) : (
-              <div className="details-heading">
-                <h2>{t("模型明细", "Model details")}</h2>
-                <span className="hint detail-hint">
-                  {t("升降对比上期", "Rank vs prior release")}
-                </span>
-                <span className="hint unit">
-                  {t("基础价 · 美元 / 百万 Token", "Base USD / 1M tokens")}
-                </span>
-                {!shared && (
-                  <button
-                    className="plain"
-                    aria-label={cols}
-                    onClick={() => open("columns")}
-                  >
-                    <Columns3 />
-                    <span>{cols}</span>
-                  </button>
-                )}
-              </div>
             )}
-            <WatchTable
+            <ModelDetails
+              key={shared ? "shared" : "personal"}
+              showColumns={shared ? undefined : () => open("columns")}
               {...common}
               items={rows}
               visible={visible}

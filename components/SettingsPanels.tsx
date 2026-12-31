@@ -258,7 +258,7 @@ export function SourcePanel({ boards, t, close }: Common & { boards: Boards }) {
       <div className="source-grid">
         <div>{t("榜单", "Board")}</div>
         <div>{t("发布日期", "Release")}</div>
-        <div>{t("上期", "Previous")}</div>
+        <div>{t("对照日期", "Compared")}</div>
         <div>{t("条数", "Rows")}</div>
         {kinds.map((k) => {
           const b = boards[k];
@@ -281,15 +281,15 @@ export function SourcePanel({ boards, t, close }: Common & { boards: Boards }) {
       </div>
       <p>
         {t(
-          "保留官方排名，取同榜上一期排名减本期排名。正值为上升，— 表示缺失。模型按厂商、完整版本和档位匹配，重名冲突单列。分数和分差按一位小数展示。",
-          "Ranks are from Arena. Positive change means the rank improved since the previous release. A dash means unavailable. Matching requires provider, full version and effort. Ambiguous rows stay separate. Scores and gaps use one decimal place.",
+          "保留官方排名，取同榜对照日排名减本期排名，默认对照上一期。正值为上升，— 表示缺失。模型按厂商、完整版本和档位匹配，重名冲突单列。分数和分差按一位小数展示。",
+          "Ranks are from Arena. Positive change means the rank improved since the comparison date (normally the previous release). A dash means unavailable. Matching requires provider, full version and effort. Ambiguous rows stay separate. Scores and gaps use one decimal place.",
         )}
       </p>
       {kinds.some((k) => boards[k].historySource === "snapshot") && (
         <p>
           {t(
-            "* 上期采用上次有效快照。",
-            "* Prior rank from the earlier valid local snapshot.",
+            "* 对照日采用上次有效快照，可能跨越多期。",
+            "* The last valid snapshot may span more than one release.",
           )}
         </p>
       )}

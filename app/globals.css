@@ -277,8 +277,7 @@ header {
   padding: 18px 0 16px;
   scroll-margin-top: 8px;
 }
-.toolbar .tools,
-.unit {
+.toolbar .tools {
   margin-left: auto;
 }
 .reference {
@@ -339,15 +338,40 @@ header {
   margin-left: auto;
 }
 .details-heading {
-  gap: 12px;
-  padding: 10px 0 7px;
+  gap: 14px;
+  min-height: 48px;
+}
+.views {
+  display: flex;
+  align-self: stretch;
+  gap: 22px;
+  margin-right: auto;
+}
+.views button {
+  border-bottom: 2px solid transparent;
+  padding: 2px 0 0;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--sub);
+}
+.views [aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--accent);
+}
+.views button:hover {
+  color: var(--accent);
 }
 .details-heading .plain {
   padding-inline: 5px 0;
-  min-height: 31px;
+  min-height: 34px;
 }
 .details-heading .hint {
   font-size: 12px;
+}
+.details-heading .unit span:last-child {
+  display: none;
 }
 .identity {
   gap: 11px;
@@ -606,8 +630,7 @@ html:has(.with-selection) {
   }
   .nav .explain span,
   .divider,
-  .share-all span,
-  .detail-hint {
+  .share-all span {
     display: none;
   }
   .nav .explain {
@@ -649,16 +672,21 @@ html:has(.with-selection) {
     font-size: 12px;
   }
   .details-heading {
-    padding: 7px 0 5px;
-    gap: 9px;
+    min-height: 44px;
+    gap: 8px;
   }
-  .details-heading h2 {
-    font-size: 15px;
+  .views {
+    gap: 16px;
   }
-  .details-heading .unit {
-    font-size: 11px;
+  .views button {
+    font-size: 14px;
   }
-  .details-heading button span {
+  .details-heading .plain {
+    min-width: 34px;
+    min-height: 40px;
+    padding: 0;
+  }
+  .details-heading .plain span {
     display: none;
   }
   .compact .logo {
@@ -807,5 +835,25 @@ html:has(.with-selection) {
   }
   .bulk:lang(en) button.primary svg {
     display: none;
+  }
+}
+
+@media (max-width: 445px) {
+  .details-heading .unit span:first-child {
+    display: none;
+  }
+  .details-heading .unit span:last-child {
+    display: inline;
+  }
+}
+@media (max-width: 375px) {
+  .details-heading:lang(en) .views {
+    gap: 11px;
+  }
+  .details-heading:lang(en) .views button {
+    font-size: 13px;
+  }
+  .details-heading:lang(en) .unit {
+    font-size: 11px;
   }
 }

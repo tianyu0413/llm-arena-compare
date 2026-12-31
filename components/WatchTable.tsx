@@ -99,7 +99,7 @@ function Metric({ m, c, t, pair, boards, exact }: MetricProps) {
     const previous = boards[k].previousDate;
     const description =
       d == null || !previous
-        ? t("无上期可比排名", "No comparable previous rank")
+        ? t("无可比排名", "No comparable previous rank")
         : t("与 " + previous + " 相比", "Since " + previous) +
           " · " +
           (d === 0

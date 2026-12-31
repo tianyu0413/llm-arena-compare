@@ -1,3 +1,4 @@
+import { displayScore } from "./comparison.ts";
 import {
   boardTitle,
   isKind,
@@ -52,7 +53,7 @@ export function parseShared(
 }
 
 const attribution =
-  "Arena https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · selected categories and previous rank minus current rank · OpenRouter base rates https://openrouter.ai/api/v1/models · provider, time and prompt length can affect prices";
+  "Arena https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · selected categories and comparison date rank minus current rank · OpenRouter base rates https://openrouter.ai/api/v1/models · provider, time and prompt length can affect prices";
 const en = (_: string, english: string) => english;
 
 function field(v: unknown, markdown: boolean) {
@@ -92,7 +93,10 @@ export function exportText(
           "ID",
           "OpenRouter",
           "Conditional input / output USD/M",
-          ...pair.flatMap((k) => [label(k) + " date", label(k) + " previous"]),
+          ...pair.flatMap((k) => [
+            label(k) + " date",
+            label(k) + " comparison date",
+          ]),
           "Source",
         ]),
   ];
@@ -104,7 +108,7 @@ export function exportText(
       return [
         b?.rank,
         b?.change,
-        markdown ? b?.score.toFixed(1) : b?.score,
+        markdown && b ? displayScore(b.score).toFixed(1) : b?.score,
         ...(markdown ? [] : [b?.ci, b?.votes]),
       ];
     }),

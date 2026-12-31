@@ -272,3 +272,9 @@ test("CSV distinguishes base rates, strict thresholds and overnight UTC override
   assert.ok(csv.includes("Prompt > 100 tokens 1 / 2"));
   assert.ok(csv.includes("UTC [15:00, 01:00) 0.075 / 0.3"));
 });
+
+test("Markdown rounds the same way as the chart, CSV keeps original precision", () => {
+  const m = { ...all.get(a), text: { rank: 1, score: 1470.05, change: 1 } };
+  assert.match(exportText([m], true), /1470\.1/);
+  assert.match(exportText([m], false), /1470\.05/);
+});

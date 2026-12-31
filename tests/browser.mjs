@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { verifyOverview } from "./browser-overview.mjs";
+import { verifyMovements } from "./browser-movements.mjs";
 
 const base = process.env.BASE_URL || "http://127.0.0.1:3000";
 const folder = process.env.SHOTS;
@@ -122,6 +123,17 @@ try {
   }
   assert.doesNotMatch(await page.locator("main").innerText(), /置信区间/);
   await shot("desktop");
+  await verifyMovements({
+    page,
+    base,
+    raw,
+    saved,
+    click,
+    check,
+    shot,
+    names,
+    watch,
+  });
   await verifyOverview({
     page,
     raw,
