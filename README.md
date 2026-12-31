@@ -8,6 +8,7 @@ A browser-local model watchlist built with Next.js, React, TypeScript and Tailwi
 
 - Start with eight examples or remove them all. Search by model, provider or alias and toggle multiple entries in one dialog. The list, pinned rows and column preferences stay in this browser's local storage. Clearing the list persists.
 - Row menus pin or move a model within its group. Click a header to sort, reverse and return to manual order. On narrow screens use the sort menu and tap a model for details. Enable votes and confidence intervals under Columns.
+- Compare plots scores and confidence intervals on separate Text and WebDev scales. Gaps use the highest selected score per board by default. Pick any selected model as a reference.
 - Checkboxes are temporary. Compare, share, export CSV, copy Markdown or remove only those rows. Shared URLs open a separate comparison. Explicitly add models to keep them. Links carry IDs, so metrics reflect the recipient's snapshot.
 - Old favorites and `?board=code&models=...` links resolve where the old name slug is unique. Missing or ambiguous IDs are skipped. There is no ten-model limit. No accounts, database or credentials.
 

@@ -46,6 +46,7 @@ try {
         animations: "disabled",
       });
   }
+  const gaps = [];
   for (const key of ["text", "code"]) {
     const r = await page.request.get(base + "/api/arena/" + key);
     assert.equal(r.status(), 200);
@@ -58,6 +59,8 @@ try {
       b.models.filter((m) => m.priceInput && m.priceOutput).length,
     );
     assert.ok(b.models.length > 100);
+    const score = (name) => b.models.find((m) => m.name === name).score;
+    gaps.push((score("Claude Opus 4.6") - score("GPT-5.4")).toFixed(1));
   }
   await page.goto(base);
   await ready();
@@ -111,7 +114,17 @@ try {
   await check("GPT-5.4");
   await check("Claude Opus 4.6");
   await click("对比");
+  const chart = page.locator("dialog figure");
+  assert.equal(await chart.count(), 2);
+  assert.ok((await chart.first().innerText()).includes("−" + gaps[0]));
+  assert.ok((await chart.last().innerText()).includes("−" + gaps[1]));
   await shot("compare");
+  const baseline = page.locator("dialog select");
+  await baseline.selectOption({ label: "GPT-5.4" });
+  assert.ok((await chart.first().innerText()).includes("+" + gaps[0]));
+  assert.ok((await chart.last().innerText()).includes("+" + gaps[1]));
+  await page.locator("dialog summary").click();
+  await page.locator("dialog table").waitFor();
   assert.equal(await page.locator("dialog tbody tr").count(), 2);
   await page.keyboard.press("Escape");
   const download = page.waitForEvent("download");
@@ -127,6 +140,7 @@ try {
   const before = await store();
   await page.goto(link);
   await page.locator("dialog").waitFor();
+  await chart.first().waitFor();
   assert.equal(await page.locator("dialog tbody tr").count(), 2);
   assert.deepEqual(await store(), before);
   await page.keyboard.press("Escape");
@@ -146,6 +160,18 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await rows.first().locator(".row-name").click();
   await shot("mobile-dark");
+  await check("GPT-5.4");
+  await check("Claude Opus 4.6");
+  await click("对比");
+  await chart.first().waitFor();
+  await shot("compare-mobile-dark");
+  assert.ok(
+    await page
+      .locator("dialog")
+      .evaluate((d) => d.scrollWidth <= d.clientWidth),
+  );
+  await page.keyboard.press("Escape");
+  await click("已选 2");
   await click("外观");
   await click("浅色");
   await rows.first().locator(".row-name").click();
@@ -166,6 +192,7 @@ try {
   });
   await page.goto(base + "/?board=code&models=gpt-5-4,expired");
   await page.locator("dialog").waitFor();
+  await chart.first().waitFor();
   assert.equal(await rows.count(), 1);
   assert.match(await rows.innerText(), /Claude/);
   assert.match(await page.locator("dialog").innerText(), /GPT-5.4/);

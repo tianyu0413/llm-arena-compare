@@ -42,6 +42,7 @@ import {
 } from "@/lib/watch";
 import { WatchTable, Identity } from "./WatchTable";
 import { Modal } from "./Modal";
+import { ScoreComparison } from "./ScoreComparison";
 
 const initial = columns.slice(0, 7);
 function read(key: string) {
@@ -597,14 +598,22 @@ export function ArenaDashboard() {
         <Modal
           wide
           title={
-            panel === "shared" ? t("分享的对比", "Shared comparison") : compare
+            panel === "shared"
+              ? t("分享的对比", "Shared comparison")
+              : t("模型能力对比", "Model comparison")
           }
           close={close}
         >
           {chosen.length ? (
             <>
-              <WatchTable items={chosen} visible={initial} t={t} />
-              <p>{priceNote}</p>
+              <ScoreComparison items={chosen} t={t} boards={boards} />
+              <details className="comparison-details">
+                <summary>
+                  {t("查看排名、价格与详细数据", "Ranks, pricing and details")}
+                </summary>
+                <WatchTable items={chosen} visible={initial} t={t} />
+                <p>{priceNote}</p>
+              </details>
               {panel === "shared" && (
                 <button
                   className="primary"

@@ -753,3 +753,24 @@ p {
 .row-name:focus-visible {
   outline-offset: 3px;
 }
+.comparison-details {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.comparison-details summary {
+  padding: 14px 0;
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 550;
+}
+.comparison-details p {
+  font-size: 12px;
+  color: var(--sub);
+}
+.wide .dialogtitle {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  z-index: 2;
+  padding: 4px 0;
+}
