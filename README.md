@@ -1,101 +1,33 @@
-<div align="center">
-  <img src="public/favicon.svg" width="64" height="64" alt="LLM Arena Compare" />
-  <h1>LLM Arena Compare</h1>
-  <p><strong>Pick your models, compare side by side, see who wins at a glance</strong></p>
+# LLM Arena Compare v0.2
 
-  [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-  [![Node](https://img.shields.io/badge/node-%3E%3D20.9-brightgreen.svg)](package.json)
-  [![CI](https://github.com/tianyu0413/llm-arena-compare/actions/workflows/ci.yml/badge.svg)](https://github.com/tianyu0413/llm-arena-compare/actions/workflows/ci.yml)
+[简体中文](docs/README.zh-CN.md)
 
-  <h3><a href="https://llm-arena-compare.vercel.app">👉 Try it online — no install required</a></h3>
+A browser-local model watchlist built with Next.js, React, TypeScript and Tailwind. Compare style-controlled Text and **WebDev (web development only)** side by side. Chinese is the default. The header switches language and light, dark or system appearance.
 
-  [中文](docs/README.zh-CN.md)
-</div>
+## Using the watchlist
 
----
+- Start with eight examples or remove them all. Search by model, provider or alias and toggle multiple entries in one dialog. The list, pinned rows and column preferences stay in this browser's local storage. Clearing the list persists.
+- Row menus pin or move a model within its group. Click a header to sort, reverse and return to manual order. On narrow screens use the sort menu and tap a model for details. Enable votes and confidence intervals under Columns.
+- Checkboxes are temporary. Compare, share, export CSV, copy Markdown or remove only those rows. Shared URLs open a separate comparison. Explicitly add models to keep them. Links carry IDs, so metrics reflect the recipient's snapshot.
+- Old favorites and `?board=code&models=...` links resolve where the old name slug is unique. Missing or ambiguous IDs are skipped. There is no ten-model limit. No accounts, database or credentials.
 
-<p align="center">
-  <img src="public/preview.png" alt="LLM Arena Compare preview" width="900" style="border-radius:8px;" />
-</p>
+## Local development
 
-## 🤔 Why this tool?
+Use Node.js 24 or 22.13+ and npm.
 
-### What is Arena?
-
-[LMSYS Chatbot Arena](https://arena.ai) is one of the most authoritative LLM evaluation leaderboards. It ranks models by **real human blind-voting** (ELO mechanism) rather than traditional benchmarks, reflecting actual performance in everyday conversations. Major models like GPT, Claude, Gemini, and Llama all compete here, with over a million cumulative votes.
-
-### The pain point
-
-The official Arena site only provides a single full leaderboard — **you cannot select 3–10 models for a side-by-side comparison**. When you want to answer "Claude vs GPT vs Gemini — who's actually better?", you're stuck scrolling through hundreds of rows and mentally tracking numbers.
-
-### What this tool does
-
-**LLM Arena Compare** lets you pick the models you care about, place them side by side, and instantly visualize scores, ranks, votes, pricing, and context windows in one view. You can also share a link so others can open your exact comparison.
-
-## ✨ Features
-
-- **🏆 Dual leaderboards** — Arena Text + Code WebDev synced in real time
-- **🔍 Smart search** — Filter by model name, organization, or license; press `/` to focus
-- **⭐ Favorite sets** — Save model combinations and restore them next time
-- **📊 Visual charts** — Horizontal bar charts for scores, rank & vote comparisons
-- **🌙 Dark mode** — Follow system preference or toggle manually
-- **🔗 URL sharing** — Share your comparison via link; recipients see the same view
-- **📥 Data export** — Download CSV or copy Markdown table to clipboard
-- **⌨️ Keyboard shortcuts** — `/` to search, `Esc` to clear
-- **📱 Mobile friendly** — Responsive sidebar, smooth on mobile devices
-
-## 🛠 Tech Stack
-
-Next.js 16 · React 19 · TypeScript · Tailwind CSS · Recharts · Cheerio · lucide-react
-
-## 🚀 Local Development
-
-```bash
-git clone https://github.com/tianyu0413/llm-arena-compare.git
-cd llm-arena-compare
-npm install
+```sh
+npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000)
+Open http://localhost:3000. For production checks run `npm test`, `npm run check` (ESLint and Next.js build including TypeScript), then `npm start`. With that server running, run `npm run test:browser` in another shell. The test uses Playwright Core with a local Chromium executable. Set `CHROMIUM` to override /usr/bin/chromium, `BASE_URL` to override http://127.0.0.1:3000 and optionally `SHOTS` to a screenshot directory outside the repository. Browser assertions use the checked-in release and its example models.
 
-## 📡 API
+## Snapshot maintenance and attribution
 
-```text
-GET /api/arena/text
-GET /api/arena/code
-```
+Run `npm run snapshot` manually when updating the data, then inspect the changes, rerun checks and restart the rebuilt app. On a Node 24 host requiring a configured HTTPS proxy and system trust store, use `node --use-env-proxy --use-system-ca scripts/update.mjs`. No scheduled update is enabled. A daily manual check is sufficient for typical use.
 
-Response:
-
-```ts
-{
-  sourceUrl: string;
-  fetchedAt: string;
-  cached: boolean;
-  models: ArenaModel[];
-}
-```
-
-> Not an official Arena API. Parses public leaderboard HTML; may need maintenance if Arena changes its page structure.
-
-## ⚠️ Limitations
-
-- Server cache is in-memory (5 min TTL per instance)
-- Covers Arena Text and Code WebDev leaderboards only
-- HTML parser may break if Arena restructures its public page
-
-## 🗺 Roadmap
-
-- [ ] More Arena categories (Vision, Hard Prompts, etc.)
-- [ ] Historical score snapshots
-- [ ] Export comparison as image
-- [ ] Customizable chart color palette
-
-## 🤝 Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## 📄 License
-
-[MIT](LICENSE)
+- [Arena leaderboard dataset](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The script filters latest overall rows for text_style_control and webdev, up to 100 per request. It checks totals, indices, dates, metrics and truncation before replacing data/snapshot.json atomically. Failed refreshes exit nonzero and leave the last good file available. Both API routes (/api/arena/text and /api/arena/code) read the bundled snapshot offline and flag releases older than seven days.
+- Changes use previous rank minus current rank, independently per board. The latest strictly earlier overall publication comes from the full split. A previous valid local release may be used when history is unavailable. Dates are displayed in Data sources. ▲ means improvement, ▼ decline, · unchanged and — missing. Displayed scores are rounded and confidence bounds shown to one decimal.
+- Joins use case-insensitive provider and full model name, preserving version, punctuation and effort. Ambiguous rows receive release-specific IDs and no inferred history or prices. This deliberately limits continuity across renames.
+- [OpenRouter models](https://openrouter.ai/api/v1/models) supply reference USD per million input/output tokens and context in tokens. Only exact vendor/model IDs after explicit provider aliases and space-to-hyphen normalization qualify. Variant routes, free/batch prices and nonpositive or unknown quotes are omitted. These are indicative prices only.
+- Model icons from [LobeHub Icons](https://github.com/lobehub/lobe-icons) under [MIT](public/brands/LICENSE). Source code is [MIT](LICENSE).

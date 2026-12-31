@@ -160,7 +160,9 @@ export function value(m: Item, c: Column) {
       return m[c] === null ? null : Number(m[c]);
   }
 }
-export function exportText(items: Item[], markdown: boolean) {
+export function exportText(items: Item[], markdown: boolean, dates?: Boards) {
+  const attribution =
+    "Arena https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · overall selection and rank differences · OpenRouter reference prices";
   const matrix = [
     [
       "Model",
@@ -178,6 +180,15 @@ export function exportText(items: Item[], markdown: boolean) {
       "Input USD/M",
       "Output USD/M",
       "Context",
+      ...(markdown
+        ? []
+        : [
+            "Text date",
+            "Text previous",
+            "WebDev date",
+            "WebDev previous",
+            "Source",
+          ]),
     ],
     ...items.map((m) => [
       m.name,
@@ -192,18 +203,36 @@ export function exportText(items: Item[], markdown: boolean) {
       m.priceInput,
       m.priceOutput,
       m.context,
+      ...(markdown
+        ? []
+        : [
+            dates?.text.date,
+            dates?.text.previousDate,
+            dates?.code.date,
+            dates?.code.previousDate,
+            attribution,
+          ]),
     ]),
   ];
   if (markdown)
-    return matrix
-      .map(
-        (row, i) =>
-          "| " +
-          row.map((v) => String(v ?? "—").replaceAll("|", "\\|")).join(" | ") +
-          " |" +
-          (i ? "" : "\n|" + "---|".repeat(row.length)),
-      )
-      .join("\n");
+    return (
+      matrix
+        .map(
+          (row, i) =>
+            "| " +
+            row
+              .map((v) => String(v ?? "—").replaceAll("|", "\\|"))
+              .join(" | ") +
+            " |" +
+            (i ? "" : "\n|" + "---|".repeat(row.length)),
+        )
+        .join("\n") +
+      "\n\n" +
+      attribution +
+      (dates
+        ? " · Text " + dates.text.date + " · WebDev " + dates.code.date
+        : "")
+    );
   return matrix
     .map((row) =>
       row

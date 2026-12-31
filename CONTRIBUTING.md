@@ -6,13 +6,13 @@ Thanks for your interest in improving LLM Arena Compare.
 
 Requirements:
 
-- Node.js `>=20.9.0`
+- Node.js `>=22.13.0`
 - npm
 
 Install dependencies:
 
 ```bash
-npm install
+npm ci
 ```
 
 Run the app:
@@ -35,10 +35,10 @@ This executes ESLint and a production Next.js build.
 
 ## Project Notes
 
-- The app parses the public Arena Text and Code WebDev leaderboard HTML.
+- The snapshot script reads the Arena dataset on Hugging Face and OpenRouter public models.
 - Do not add private API calls or credentials.
 - Keep the default UI language as Chinese and preserve the English language switcher.
-- If Arena changes its page structure, update `lib/arena.ts` and document the maintenance note in the README.
+- If the dataset changes, update scripts/source.mjs and run npm test before updating the snapshot.
 
 ## Commit Style
 
@@ -47,5 +47,5 @@ Use short, descriptive commit messages, for example:
 ```text
 Improve empty search state
 Add bilingual README links
-Harden Arena leaderboard parser
+Validate Arena release dates
 ```

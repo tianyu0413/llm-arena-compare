@@ -151,12 +151,19 @@ export function build(kind, current, prior, prices) {
   });
   return { date: current.date, previousDate: prior?.date ?? null, models };
 }
-export async function refresh(config, kind, prices, old) {
-  const current = await pages(config);
+export async function refresh(
+  config,
+  kind,
+  prices,
+  old,
+  latest = pages,
+  history = previous,
+) {
+  const current = await latest(config);
   if (old && current.date < old.date) throw Error("Regressed " + kind);
   let prior;
   try {
-    prior = await previous(config, current.date);
+    prior = await history(config, current.date);
   } catch (e) {
     if (old?.date === current.date) throw e;
     console.warn(kind, "history unavailable", e.message);

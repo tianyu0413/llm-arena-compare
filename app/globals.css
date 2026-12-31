@@ -739,3 +739,17 @@ p {
     font-size: 19px;
   }
 }
+
+.dark .logo:has(.kimi) {
+  background: #f1f6fa;
+}
+.dark .logo:has(.kimi) .kimi {
+  width: 70%;
+  height: 70%;
+}
+.rank .miss {
+  font-weight: 700;
+}
+.row-name:focus-visible {
+  outline-offset: 3px;
+}

@@ -23,7 +23,13 @@ export function Identity({ m }: { m: Item }) {
       <span className="logo">
         {icon ? (
           <span
-            className={icon.includes("color") ? "" : "mono"}
+            className={
+              icon === "kimi-color"
+                ? "kimi"
+                : icon.includes("color")
+                  ? ""
+                  : "mono"
+            }
             style={{ backgroundImage: "url(/brands/" + icon + ".svg)" }}
           />
         ) : (
@@ -90,6 +96,7 @@ type Props = {
   sort?: Column;
   direction?: number;
   reset?: () => void;
+  reverse?: () => void;
   onSort?: (c: Column) => void;
 };
 export function WatchTable({
@@ -104,6 +111,7 @@ export function WatchTable({
   direction,
   onSort,
   reset,
+  reverse,
 }: Props) {
   const [expanded, setExpanded] = useState<string[]>([]);
   const names = labels(t);
@@ -151,7 +159,7 @@ export function WatchTable({
                   {sort && (
                     <button
                       aria-label={t("反转排序", "Reverse sort")}
-                      onClick={() => onSort(sort)}
+                      onClick={reverse}
                     >
                       {direction === 1 ? <ArrowUp /> : <ArrowDown />}
                     </button>
@@ -224,7 +232,7 @@ export function WatchTable({
                     {(open
                       ? visible
                       : visible
-                          .filter((c) => c === "tr" || c === "wr")
+                          .filter((c): boolean => c === "tr" || c === "wr")
                           .concat(
                             visible.filter((c) => c !== "tr" && c !== "wr"),
                           )

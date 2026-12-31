@@ -198,7 +198,10 @@ export function ArenaDashboard() {
     items.sort(
       (a, b) => Number(pins.includes(b.id)) - Number(pins.includes(a.id)),
     );
-  const results = Array.from(all.values()).filter((m) => matches(m, q));
+  const results =
+    panel === "add"
+      ? Array.from(all.values()).filter((m) => matches(m, q))
+      : [];
   const chosen = find(panel === "shared" ? shared : selected);
   const close = () => {
     if (panel === "shared") {
@@ -237,20 +240,12 @@ export function ArenaDashboard() {
     close();
   }
   function order(c: Column) {
-    if (
-      c === sort &&
-      direction === (["ts", "ws", "tv", "wv", "context"].includes(c) ? 1 : -1)
-    ) {
+    const first = ["ts", "ws", "tv", "wv", "context"].includes(c) ? -1 : 1;
+    if (c === sort && direction !== first) {
       sortBy(undefined);
       return;
     }
-    dir(
-      sort === c
-        ? -direction
-        : ["ts", "ws", "tv", "wv", "context"].includes(c)
-          ? -1
-          : 1,
-    );
+    dir(sort === c ? -direction : first);
     sortBy(c);
   }
   async function copy(content: string) {
@@ -271,7 +266,7 @@ export function ArenaDashboard() {
     const a = document.createElement("a");
     a.download = "arena.csv";
     a.href = URL.createObjectURL(
-      new Blob(["\ufeff", exportText(chosen, false)], {
+      new Blob(["\ufeff", exportText(chosen, false, boards)], {
         type: "text/csv;charset=utf-8",
       }),
     );
@@ -380,6 +375,7 @@ export function ArenaDashboard() {
             direction={direction}
             onSort={order}
             reset={() => sortBy(undefined)}
+            reverse={() => dir(-direction)}
             manage={(m) => {
               manage(m);
               open("manage");
@@ -426,7 +422,7 @@ export function ArenaDashboard() {
               <Download />
               CSV
             </button>
-            <button onClick={() => copy(exportText(chosen, true))}>
+            <button onClick={() => copy(exportText(chosen, true, boards))}>
               <Clipboard />
               Markdown
             </button>
