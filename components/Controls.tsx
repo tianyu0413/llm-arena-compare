@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -11,6 +12,8 @@ import {
   Trash2,
   X,
   ArrowUp,
+  Ellipsis,
+  TableProperties,
 } from "lucide-react";
 import { modelLabel, type Item, type Lang, type Pair } from "@/lib/watch";
 import { kinds } from "@/lib/arena";
@@ -177,72 +180,180 @@ export function SelectionBar({
   count,
   t,
   clear,
-  jump,
+  show,
   share,
   download,
   markdown,
   remove,
+  more,
 }: {
   count: number;
   t: Lang;
   clear: () => void;
-  jump: () => void;
+  show: () => void;
   share: () => void;
   download: () => void;
   markdown: () => void;
   remove: () => void;
+  more: () => void;
 }) {
+  const bar = useRef<HTMLDivElement>(null);
+  const [away, setAway] = useState(false);
+  const single = count === 1;
+  // Show the way back to a comparison only when its first chart has
+  // actually left the viewport. A long list should never trap people below.
+  useEffect(() => {
+    const chart = bar.current?.closest("main")?.querySelector("figure");
+    if (!chart) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setAway(
+          entry.boundingClientRect.top < -8 && entry.intersectionRatio < 0.8,
+        );
+      },
+      { threshold: [0, 0.8, 1] },
+    );
+    observer.observe(chart);
+    return () => observer.disconnect();
+  }, []);
+  function jump() {
+    const heading = bar.current
+      ?.closest("main")
+      ?.querySelector<HTMLButtonElement>("figure figcaption button");
+    heading?.focus({ preventScroll: true });
+    window.scrollTo({
+      top: 0,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
+  }
+  const selected = t("已选 " + count, count + " selected");
   return (
     <div
+      ref={bar}
       className="bulk"
       role="group"
       aria-label={t("管理所选模型", "Selection actions")}
     >
       <button
-        className="plain"
+        className="plain clear-selection"
+        type="button"
         onClick={clear}
         aria-label={t("清除勾选", "Clear selection")}
+        title={t("清除勾选", "Clear selection")}
       >
         <X />
-        {t("已选 ", "Selected ")}
-        {count}
-      </button>
-      <button className="primary" onClick={jump}>
-        <ArrowUp />
-        {count === 1 ? t("查看", "View") : t("看对比", "Compare")}
+        <span role="status">{selected}</span>
       </button>
       <button
+        className="primary"
+        type="button"
+        onClick={show}
+        aria-haspopup="dialog"
+      >
+        <TableProperties />
+        {single ? t("看详情", "Profile") : t("七榜对比", "All boards")}
+      </button>
+      {away && !single && (
+        <button
+          type="button"
+          className="plain jump"
+          onClick={jump}
+          title={t("回到分差图", "Back to charts")}
+          aria-label={t("回到柱图", "Back to charts")}
+        >
+          <ArrowUp />
+          {t("看柱图", "Charts")}
+        </button>
+      )}
+      <button
+        type="button"
         className="plain"
         onClick={share}
         aria-label={t("分享所选", "Share selected")}
+        title={t("分享所选", "Share selected")}
       >
         <Link2 />
         <span>{t("分享", "Share")}</span>
       </button>
       <button
-        className="plain"
+        type="button"
+        className="plain extra"
         onClick={download}
         aria-label={t("导出 CSV", "Export CSV")}
+        title={t("导出 CSV", "Export CSV")}
       >
         <Download />
         <span>CSV</span>
       </button>
       <button
-        className="plain"
+        type="button"
+        className="plain extra"
         onClick={markdown}
         aria-label={t("复制 Markdown", "Copy Markdown")}
+        title={t("复制 Markdown", "Copy Markdown")}
       >
         <Clipboard />
         <span>Markdown</span>
       </button>
       <button
-        className="plain danger"
+        type="button"
+        className="plain danger extra"
         onClick={remove}
         aria-label={t("移除所选", "Remove selected")}
+        title={t("移除所选", "Remove selected")}
       >
         <Trash2 />
         <span>{t("移除", "Remove")}</span>
       </button>
+      <button
+        type="button"
+        className="plain extras"
+        onClick={more}
+        aria-label={t("导出或移除所选", "Export or remove")}
+        aria-haspopup="dialog"
+      >
+        <Ellipsis />
+      </button>
     </div>
+  );
+}
+
+export function SelectionOptions({
+  t,
+  close,
+  count,
+  download,
+  markdown,
+  remove,
+}: {
+  t: Lang;
+  close: () => void;
+  count: number;
+  download: () => void;
+  markdown: () => void;
+  remove: () => void;
+}) {
+  return (
+    <Modal
+      close={close}
+      t={t}
+      className="small-dialog"
+      title={t("已选 " + count + " 项", count + " selected")}
+    >
+      <button type="button" className="option" onClick={download}>
+        <Download />
+        {t("导出 CSV", "Export CSV")}
+      </button>
+      <button type="button" className="option" onClick={markdown}>
+        <Clipboard />
+        {t("复制 Markdown", "Copy Markdown")}
+      </button>
+      <button type="button" className="option danger" onClick={remove}>
+        <Trash2 />
+        {t("移除所选", "Remove selected")}
+      </button>
+    </Modal>
   );
 }

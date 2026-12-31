@@ -360,6 +360,14 @@ button.title:hover,
     font-size: 16px;
   }
 }
+@container comparison (min-width:840px) {
+  :global(.with-selection) .grid:not(:has([data-empty-pair="true"])) {
+    /* Keep short labels from moving the table. Never inherit the height
+       of an expanded list of missing results or the stacked mobile view. */
+    min-height: min(330px, var(--selection-height, 0px));
+    align-content: space-between;
+  }
+}
 @container comparison (max-width:839px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { verifyCalendar } from "./browser-calendar.mjs";
+import { verifySelection } from "./browser-selection.mjs";
 import { verifyLinks } from "./browser-links.mjs";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:3000";
@@ -121,6 +122,26 @@ async function tabs() {
   );
   await save(a, "other-tab-edited");
   await btn(a, "清除勾选").click();
+  // An open two-model comparison cannot silently turn into a full-list view.
+  for (const [size, action] of [
+    [2, "七榜对比"],
+    [1, "看详情"],
+  ]) {
+    await select(a, first);
+    if (size === 2) await select(a, second);
+    await btn(a, action).click();
+    await a.locator("dialog[open]").waitFor();
+    await remove();
+    await count(a, initial.length - 1);
+    await a.locator("dialog[open]").waitFor({ state: "hidden" });
+    await btn(b, "撤销").click();
+    await count(a, initial.length);
+    assert.equal(
+      await a.locator("tr[data-id] input:checked").count(),
+      size - 1,
+    );
+    if (size === 2) await btn(a, "清除勾选").click();
+  }
   await btn(a, "管理 " + first).click();
   await remove();
   await count(a, initial.length - 1);
@@ -233,6 +254,7 @@ async function denied() {
   await save(page, "manual-copy");
   await page.keyboard.press("Escape");
   await select(page, "全选");
+  await btn(page, "导出或移除所选").click();
   await btn(page, "移除所选").click();
   await btn(page, "确认移除").click();
   await page.locator(".new-list").waitFor();
@@ -349,6 +371,10 @@ try {
   console.log("UTC day changes on active and resumed tabs passed");
   await verifyLinks({ browser, base, raw, save });
   console.log("Long shared links and in-tab navigation passed");
+  await verifySelection({ browser, base, raw, save });
+  console.log(
+    "Selection order, fixed actions, long-list profiles and price matrix passed",
+  );
   await tabs();
   console.log("Two-tab edit and selection isolation passed");
   assert.deepEqual(errors, []);

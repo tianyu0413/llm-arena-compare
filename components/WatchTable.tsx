@@ -85,6 +85,21 @@ export function narrowColumns(visible: readonly Column[], sort?: Column) {
 // above the table. Preserve the touched/focused row through the next layout
 // and the charts' resize pass, but yield immediately to user scrolling.
 function anchorSelection(input: HTMLInputElement) {
+  // When both plots fit side by side, removing a long label can lift
+  // the next checkbox by a full row. Reserve the existing plot space
+  // during selection. Never pan a dashboard that fits the viewport.
+  if (!window.scrollY) {
+    const plots = input
+      .closest("main")
+      ?.querySelector<HTMLElement>("[data-plots]");
+    if (plots && plots.clientWidth >= 840) {
+      plots.style.setProperty(
+        "--selection-height",
+        plots.getBoundingClientRect().height + "px",
+      );
+      return;
+    }
+  }
   const start = input.getBoundingClientRect().top;
   const observer = new AbortController();
   const stop = () => observer.abort();

@@ -3,10 +3,14 @@ import { Columns3 } from "lucide-react";
 import { nextSort, sorted, type Sort } from "@/lib/preferences";
 import { narrowColumns, WatchTable } from "./WatchTable";
 import { Movements } from "./Movements";
+import { SelectionBar } from "./Controls";
 
 type TableProps = ComponentProps<typeof WatchTable>;
 type Props = TableProps & {
   showColumns?: () => void;
+  actions?: Omit<ComponentProps<typeof SelectionBar>, "show"> & {
+    show: (prices: boolean) => void;
+  };
 };
 type View = "details" | "prices" | "changes";
 
@@ -31,7 +35,7 @@ function Prices(table: TableProps) {
   );
 }
 
-export function ModelDetails({ showColumns, ...table }: Props) {
+export function ModelDetails({ showColumns, actions, ...table }: Props) {
   const [view, choose] = useState<View>("details");
   const [compact, setCompact] = useState(
     () => typeof window !== "undefined" && window.innerWidth <= 872,
@@ -71,6 +75,9 @@ export function ModelDetails({ showColumns, ...table }: Props) {
     view === "prices" ||
     (view === "details" &&
       shown.some((c) => c === "priceInput" || c === "priceOutput"));
+  const barActions = actions && (
+    <SelectionBar {...actions} show={() => actions.show(view === "prices")} />
+  );
   const cols = t("显示列", "Columns");
   const toggle = (name: View, title: string) => (
     <button
@@ -88,6 +95,7 @@ export function ModelDetails({ showColumns, ...table }: Props) {
   );
   return (
     <>
+      {compact && barActions}
       <div ref={bar} className="details-heading" data-view={view}>
         <div
           className="views"
@@ -101,6 +109,7 @@ export function ModelDetails({ showColumns, ...table }: Props) {
           {compact && toggle("prices", t("价格", "Prices"))}
           {toggle("changes", t("排名变化", "Rank changes"))}
         </div>
+        {!compact && barActions}
         {priced && (
           <span className="hint unit">
             <span>

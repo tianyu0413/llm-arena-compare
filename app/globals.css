@@ -344,7 +344,7 @@ header {
 }
 .details-heading {
   gap: 14px;
-  min-height: 48px;
+  min-height: 50px;
 }
 .views {
   display: flex;
@@ -437,25 +437,84 @@ footer button.plain {
 html:has(.with-selection) {
   scroll-padding-top: 62px;
 }
-.bulk {
+/* The desktop selection replaces free space in the table heading.
+   On small screens only the controls stay above the scrolling rows. */
+main > .bulk,
+.details-heading:has(.bulk) {
   position: sticky;
   top: 0;
   z-index: 2;
   background: var(--bg);
-  gap: 8px;
-  padding: 7px 0;
   min-height: 50px;
   border-bottom: 1px solid var(--line);
 }
-.bulk .plain:first-child {
+.details-heading:has(.bulk) .views {
+  margin-right: 4px;
+}
+.details-heading .bulk {
+  margin-right: auto;
+  gap: 3px;
+}
+.details-heading .bulk::before {
+  content: "";
+  width: 1px;
+  height: 15px;
+  background: var(--line);
+  margin-right: 9px;
+}
+.bulk button.plain {
+  padding-inline: 7px;
+  min-width: 34px;
+}
+.bulk .clear-selection {
   color: var(--accent);
   font-weight: 600;
+  margin-right: 4px;
 }
 .bulk .primary {
+  gap: 5px;
+  padding-inline: 10px;
+  min-height: 33px;
+  margin-right: 4px;
+}
+.bulk .extras,
+main > .bulk .extra {
+  display: none;
+}
+main > .bulk {
+  gap: 4px;
+}
+main > .bulk .extras {
+  display: inline-flex;
+}
+main > .bulk .primary {
   margin-right: auto;
 }
-.bulk .plain:hover {
-  background: var(--row);
+main > .bulk button {
+  min-height: 38px;
+}
+main > .bulk .clear-selection {
+  padding-left: 4px;
+}
+@media (max-width: 1190px) {
+  .bulk .plain:not(.clear-selection) span {
+    display: none;
+  }
+  .details-heading:has(.bulk) {
+    gap: 10px;
+  }
+}
+@media (max-width: 1050px) {
+  .details-heading:has(.bulk) .unit span:first-child,
+  .details-heading:has(.bulk) .customize span {
+    display: none;
+  }
+  .details-heading:has(.bulk) .unit span:last-child {
+    display: inline;
+  }
+  .details-heading:has(.bulk) .views {
+    gap: 14px;
+  }
 }
 .reference {
   min-width: 0;
@@ -610,9 +669,6 @@ html:has(.with-selection) {
   .toolbar {
     gap: 16px;
   }
-  .with-selection .reference {
-    max-width: 25%;
-  }
   .reference {
     max-width: 39%;
   }
@@ -669,9 +725,6 @@ html:has(.with-selection) {
     order: 2;
     margin-left: auto;
   }
-  .with-selection .reference {
-    max-width: calc(100% - 112px);
-  }
   .reference {
     order: 1;
     gap: 2px;
@@ -718,16 +771,7 @@ html:has(.with-selection) {
   footer button.plain {
     padding-left: 0;
   }
-  .bulk {
-    padding: 4px 0;
-    gap: 3px;
-  }
-  .bulk .plain span {
-    display: none;
-  }
-  .bulk button {
-    padding: 0 9px;
-    min-height: 38px;
+  main > .bulk button {
     font-size: 12px;
   }
 }
@@ -808,42 +852,35 @@ html:has(.with-selection) {
     order: 1;
     margin-left: auto;
   }
-  .toolbar:has(.focus-label) .overview {
-    order: 0;
-    margin-left: auto;
+  .toolbar:has(.focus-label) .reference {
+    flex-basis: calc(100% - 115px);
+    max-width: calc(100% - 115px);
   }
-  .toolbar:has(.focus-label) .overview + .tools {
-    margin-left: 4px;
+}
+@media (max-width: 430px) {
+  main > .bulk {
+    gap: 2px;
+  }
+  main > .bulk .primary svg {
+    display: none;
+  }
+  main > .bulk button {
+    gap: 3px;
+    padding-inline: 6px;
   }
 }
 @media (max-width: 365px) {
-  .toolbar:has(.focus-label) .overview svg {
-    display: none;
-  }
-}
-
-@media (max-width: 780px) {
-  .toolbar:has(.focus-label) .reference:has(~ .overview) {
-    flex-basis: calc(100% - 125px);
-    max-width: calc(100% - 125px);
-  }
-}
-@media (max-width: 405px) {
-  .bulk {
+  main > .bulk {
     gap: 0;
-    padding: 3px 0;
   }
-  .bulk button {
+  main > .bulk button {
+    padding-inline: 3px;
+  }
+  main > .bulk button.primary {
     padding-inline: 7px;
   }
-  .bulk:lang(en) button.primary svg {
-    display: none;
-  }
-}
-
-@media (max-width: 365px) {
-  .bulk button {
-    padding-inline: 6px;
+  main > .bulk .clear-selection {
+    margin-right: 2px;
   }
 }
 @media (max-width: 445px) {

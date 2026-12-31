@@ -25,6 +25,7 @@ type Props = {
   colors: Map<string, string>;
   t: Lang;
   close: () => void;
+  priceFirst?: boolean;
 };
 type Group = Pick<Props, "boards" | "colors" | "t">;
 type Entry = OverviewRow["entries"][number];
@@ -342,7 +343,14 @@ function preferSummary(count: number, long: boolean, viewport: number) {
   return count > 2 && width < need;
 }
 
-export function Overview({ items, boards, colors, t, close }: Props) {
+export function Overview({
+  items,
+  boards,
+  colors,
+  t,
+  close,
+  priceFirst,
+}: Props) {
   const count = items.length;
   const long = items.some((m) => modelLabel(m, t).length > 25);
   const [tight, setTight] = useState(() =>
@@ -358,7 +366,9 @@ export function Overview({ items, boards, colors, t, close }: Props) {
     observer.observe(element);
     return () => observer.disconnect();
   }, [count, long]);
-  const rows = fields.map((field) => overviewRow(items, field));
+  // In the price view, keep the input and output trade-off above the fold.
+  const order = priceFirst ? [...fields.slice(kinds.length), ...kinds] : fields;
+  const rows = order.map((field) => overviewRow(items, field));
   const group = { boards, colors, t };
   return (
     <Modal

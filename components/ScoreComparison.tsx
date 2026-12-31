@@ -484,7 +484,7 @@ export function ScoreComparison(props: Props) {
   const priority = charts[0].ranked.length <= charts[1].ranked.length ? 0 : 1;
   return (
     <div className={styles.comparison}>
-      <div className={styles.grid}>
+      <div className={styles.grid} data-plots>
         {([0, 1] as const).map((slot) => (
           <Chart
             key={slot}

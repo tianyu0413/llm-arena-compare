@@ -47,7 +47,7 @@ import {
 } from "@/lib/watch";
 
 import { AddModels } from "./AddModels";
-import { Header, Themes, Reference, SelectionBar } from "./Controls";
+import { Header, Themes, Reference, SelectionOptions } from "./Controls";
 import { Modal } from "./Modal";
 import { SamplePicker, EmptyWatchlist } from "./Starters";
 import { SoloProfile } from "./SoloProfile";
@@ -67,6 +67,9 @@ type Panel =
   | "add"
   | "columns"
   | "overview"
+  | "priceOverview"
+  | "selectedProfile"
+  | "selectionOptions"
   | "theme"
   | "source"
   | "examples"
@@ -156,7 +159,15 @@ function Workspace({
     if (
       (panel === "examples" && !next.example) ||
       (panel === "expired" && !next.unavailable.length) ||
-      (panel === "remove" && remaining.length !== marked.length) ||
+      (remaining.length !== marked.length &&
+        (panel === "remove" ||
+          panel === "selectionOptions" ||
+          panel === "selectedProfile" ||
+          // Losing one of two compared models must not silently replace
+          // their open comparison with the entire watchlist.
+          (!shared &&
+            marked.length >= 2 &&
+            (panel === "overview" || panel === "priceOverview")))) ||
       (typeof panel === "object" &&
         "item" in panel &&
         !next.watch.includes(panel.item.id)) ||
@@ -168,7 +179,6 @@ function Workspace({
   });
   const timer = useRef(0);
   const listBeforeSearch = useRef(s.watch);
-  const top = useRef<HTMLDivElement>(null);
   useEffect(() => () => clearTimeout(timer.current), []);
   // A large comparison lives in the URL fragment and may open in this
   // already-loaded tab. Reset transient controls, never the saved list.
@@ -238,9 +248,9 @@ function Workspace({
       ? selectionReference(selected, s.baseline, temporaryRef)
       : s.baseline;
   const colors = modelColors([...s.colors, ...ids]);
-  const chosen = selected.length
-    ? rows.filter((m) => selected.includes(m.id))
-    : rows;
+  // A temporary comparison keeps the order in which models were picked.
+  // Sorting the watchlist must not change its shared links or exports.
+  const chosen = focus ? chartItems : selected.length ? find(selected) : rows;
   const close = () => open(undefined);
   const add = () => {
     listBeforeSearch.current = s.watch;
@@ -406,7 +416,7 @@ function Workspace({
           (shared ? " shared" : "")
         }
       >
-        <div className="toolbar" ref={top}>
+        <div className="toolbar">
           <h1>
             {title}
             <span>{ids.length}</span>
@@ -438,7 +448,7 @@ function Workspace({
               <X />
             </button>
           )}
-          {chartItems.length > 1 && (
+          {chartItems.length > 1 && !focus && (
             <button
               className="plain overview"
               onClick={() => open("overview")}
@@ -576,26 +586,30 @@ function Workspace({
               chooseBoard={changeBoard}
               onBoard={(slot) => open({ slot })}
             />
-            {!!selected.length && (
-              <SelectionBar
-                {...{ t, share, download }}
-                count={selected.length}
-                clear={() => select([])}
-                jump={() =>
-                  top.current?.scrollIntoView({
-                    block: "start",
-                    behavior: matchMedia("(prefers-reduced-motion: reduce)")
-                      .matches
-                      ? "instant"
-                      : "smooth",
-                  })
-                }
-                markdown={markdown}
-                remove={() => open("remove")}
-              />
-            )}
             <ModelDetails
               key={shared ? "shared" : "personal"}
+              actions={
+                selected.length
+                  ? {
+                      t,
+                      share,
+                      download,
+                      markdown,
+                      count: selected.length,
+                      clear: () => select([]),
+                      show: (prices: boolean) =>
+                        open(
+                          !focus
+                            ? "selectedProfile"
+                            : prices
+                              ? "priceOverview"
+                              : "overview",
+                        ),
+                      remove: () => open("remove"),
+                      more: () => open("selectionOptions"),
+                    }
+                  : undefined
+              }
               showColumns={shared ? undefined : () => open("columns")}
               {...common}
               items={rows}
@@ -705,8 +719,30 @@ function Workspace({
           change={(theme) => patch({ theme })}
         />
       )}
-      {panel === "overview" && (
+      {panel === "selectedProfile" && chosen.length === 1 && (
+        <Modal
+          {...dialog}
+          title={t("模型详情", "Model details")}
+          className="profile-dialog"
+        >
+          <SoloProfile
+            item={chosen[0]}
+            {...{ boards, pair, t }}
+            onBoard={(slot) => open({ slot })}
+          />
+        </Modal>
+      )}
+      {panel === "selectionOptions" && !!selected.length && (
+        <SelectionOptions
+          {...dialog}
+          count={selected.length}
+          {...{ download, markdown }}
+          remove={() => open("remove")}
+        />
+      )}
+      {(panel === "overview" || panel === "priceOverview") && (
         <Overview
+          priceFirst={panel === "priceOverview"}
           {...dialog}
           boards={boards}
           colors={colors}

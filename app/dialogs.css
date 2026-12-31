@@ -22,7 +22,7 @@ dialog::backdrop {
   background: #0c201f70;
   backdrop-filter: blur(2px);
 }
-dialog section {
+dialog > section {
   padding: 0 23px 22px;
 }
 dialog .dialogtitle,
@@ -65,6 +65,14 @@ dialog .hint,
 dialog p {
   line-height: 1.7;
   overflow-wrap: anywhere;
+}
+.profile-dialog {
+  width: min(720px, 96vw);
+}
+@media (max-width: 430px) {
+  dialog.profile-dialog > section {
+    padding: 0 11px 12px;
+  }
 }
 .small-dialog {
   width: min(360px, 94vw);
@@ -206,7 +214,7 @@ dialog textarea {
     flex-shrink: 0;
   }
 }
-.add-dialog section {
+.add-dialog > section {
   display: flex;
   flex-direction: column;
   max-height: 90dvh;
@@ -375,7 +383,7 @@ dialog textarea {
     max-height: 93dvh;
     border-radius: 11px;
   }
-  dialog section {
+  dialog > section {
     padding: 0 16px 16px;
   }
   dialog .dialogtitle {
@@ -495,10 +503,10 @@ dialog textarea {
 
 @media (max-height: 410px) {
   .add-dialog,
-  .add-dialog section {
+  .add-dialog > section {
     max-height: 96dvh;
   }
-  .add-dialog section {
+  .add-dialog > section {
     padding-bottom: 6px;
   }
   .add-dialog .dialogtitle {

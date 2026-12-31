@@ -254,7 +254,9 @@ try {
     assert.equal(bars.length, 2);
     for (const b of bars) assert.equal(b.color, colors.get(b.id));
   }
-  await click("看对比");
+  await click("七榜对比");
+  await page.getByRole("dialog", { name: "七榜对比 · 2 个模型" }).waitFor();
+  await dismiss();
   await shot("selection");
   const downloaded = page.waitForEvent("download");
   await click("导出 CSV");
