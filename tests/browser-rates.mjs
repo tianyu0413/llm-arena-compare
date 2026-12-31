@@ -103,7 +103,7 @@ export async function verifyRates({ browser, base, raw, save }) {
         await trigger.evaluate((b) => b === document.activeElement),
         true,
       );
-      await button("按模型并排查看").tap();
+      await button("并排对比").tap();
     }
     await q("dialog thead").waitFor();
     await body.evaluate((el) =>

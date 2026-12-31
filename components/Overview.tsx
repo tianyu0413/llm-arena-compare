@@ -510,7 +510,7 @@ export function Overview({
           {count > 2 && (
             <button
               className="plain"
-              aria-label={
+              title={
                 summary
                   ? t("按模型并排查看", "Show full table")
                   : t("查看各项领先者", "Show leaders")

@@ -190,10 +190,18 @@ async function verifyPrices(raw) {
   assert.match(await header.innerText(), /USD/);
   const shown = await rows.evaluateAll((els) =>
     els.map((el) => {
-      const cell = (key) =>
-        el
-          .querySelector('td[data-column="' + key + '"] span:not(.sr-only)')
-          .innerText.trim();
+      const cell = (key) => {
+        const metric = el.querySelector(
+          'td[data-column="' + key + '"] span:not(.sr-only)',
+        );
+        // The missing-price dash has a separate screen reader equivalent.
+        return [
+          (
+            metric.querySelector("[aria-hidden=true]") ?? metric
+          ).innerText.trim(),
+          metric.querySelector(".sr-only")?.textContent ?? null,
+        ];
+      };
       return [
         el.dataset.id,
         cell("priceInput"),
@@ -204,8 +212,10 @@ async function verifyPrices(raw) {
   );
   for (const [id, input, output, name] of shown) {
     const m = catalog.get(id);
-    assert.equal(input, m.priceInput == null ? "—" : "$" + m.priceInput);
-    assert.equal(output, m.priceOutput == null ? "—" : "$" + m.priceOutput);
+    const expected = (n) =>
+      n == null ? ["—", "Unavailable"] : ["$" + n, null];
+    assert.deepEqual(input, expected(m.priceInput));
+    assert.deepEqual(output, expected(m.priceOutput));
     if (m.context)
       assert.ok(name.includes(Number(m.context).toLocaleString("en-US")));
   }

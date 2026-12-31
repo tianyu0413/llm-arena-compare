@@ -150,7 +150,7 @@ async function tabs() {
     true,
   );
   await save(a, "other-tab-edited");
-  await btn(a, "清除勾选").click();
+  await btn(a, "已选 1，清除勾选").click();
   // An open two-model comparison cannot silently turn into a full-list view.
   for (const [size, action] of [
     [2, "七榜对比"],
@@ -169,7 +169,7 @@ async function tabs() {
       await a.locator("tr[data-id] input:checked").count(),
       size - 1,
     );
-    if (size === 2) await btn(a, "清除勾选").click();
+    if (size === 2) await btn(a, "已选 1，清除勾选").click();
   }
   await btn(a, "管理 " + first).click();
   await remove();
@@ -354,16 +354,27 @@ async function failures(raw) {
   await page.reload();
   await page.getByText(/保留本机快照/).waitFor();
   await page.unroute(path);
+  // A stale snapshot is still useful during an outage. Retrying clears
+  // only the connection error, not the independent age warning.
+  await page.clock.setFixedTime(
+    new Date(Date.parse(raw.fetchedAt) + 10 * 86_400_000),
+  );
   await page.route(path, (r) => r.abort("internetdisconnected"));
   await page.reload();
-  await page.getByText(/更新失败/).waitFor();
+  const offline = page.getByRole("status").filter({ hasText: /更新失败/ });
+  const aged = page.getByText(/榜单已超过 7 天/);
+  await offline.waitFor();
+  await aged.waitFor();
+  await save(page, "offline-stale");
   assert.equal(
     await page.locator("figure time").first().getAttribute("datetime"),
     raw.boards.text.date,
   );
   await page.unroute(path);
   await btn(page, "重试").click();
-  await page.locator(".message").waitFor({ state: "hidden" });
+  await offline.waitFor({ state: "hidden" });
+  assert.equal(await aged.count(), 1);
+  await save(page, "online-stale");
   assert.deepEqual(await names(page), before);
   await context.close();
 }

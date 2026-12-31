@@ -108,7 +108,7 @@ export async function verifyOverview({
     await list.evaluate((e) => {
       e.scrollTop = e.scrollHeight;
     });
-    await click("按模型并排查看");
+    await click("并排对比");
     await visible(n);
     assert.equal(await table.evaluate((e) => e.scrollTop), 0);
     await assertData(saved);
@@ -128,6 +128,6 @@ export async function verifyOverview({
   assert.equal(await cells("text").count(), 2);
   await shot("matrix-pair");
   await dismiss();
-  await click("清除勾选");
+  await click("已选 2，清除勾选");
   await page.setViewportSize({ width: 1440, height: 900 });
 }

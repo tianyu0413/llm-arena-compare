@@ -398,8 +398,12 @@ try {
   );
   await page.reload();
   await ready();
-  await page.getByText(/正在使用此浏览器/).waitFor();
+  const fallback = page
+    .getByRole("status")
+    .filter({ hasText: /更新失败.*本机快照/ });
+  await fallback.getByRole("button", { name: "重试" }).waitFor();
   assert.equal(await solo.count(), 1);
+  assert.match(await solo.innerText(), /Claude Opus 4\.6/);
   await shot("cached");
   await page.evaluate(async () => {
     for (const k of await caches.keys()) await caches.delete(k);

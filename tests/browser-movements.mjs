@@ -80,20 +80,33 @@ export async function verifyMovements({
   for (const id of saved.slice(0, 2)) await check(names.get(id));
   await changes();
   await verify(saved.slice(0, 2));
-  await click("清除勾选");
+  await click("已选 2，清除勾选");
   await verify(saved);
   await click("模型明细");
   await page.setViewportSize({ width: 390, height: 844 });
   await changes();
   // Short labels leave the full rank, board name and release dates available.
   const textBoard = raw.boards.text;
-  const title = await page.locator('th[data-board-name="text"]').ariaSnapshot();
+  const header = page.locator('th[data-board-name="text"]');
+  const title = await header.ariaSnapshot();
   assert.ok(
     title.includes("综合文本") && title.includes(textBoard.date),
     title,
   );
   if (textBoard.previousDate)
     assert.ok(title.includes(textBoard.previousDate), title);
+  // Only the visible abbreviated heading should be in the native selection.
+  const copied = await header.evaluate((node) => {
+    const selection = getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const text = selection.toString();
+    selection.removeAllRanges();
+    return text.trim();
+  });
+  assert.equal(copied, "文本");
   const cell = shown.first().locator('td[data-kind="text"]');
   const rank = await cell.getAttribute("data-rank");
   if (rank) assert.ok((await cell.ariaSnapshot()).includes("#" + rank));

@@ -382,6 +382,10 @@ function Workspace({
     ? t("分享的对比", "Shared comparison")
     : t("我的自选", "My watchlist");
   const addLabel = t("添加模型", "Add models");
+  const comparing = t(
+    "对比中 " + selected.length + " 项",
+    "Comparing " + selected.length,
+  );
 
   function choose(ids: string[], pair: Pair) {
     if (legacy) leave();
@@ -435,13 +439,9 @@ function Workspace({
             <button
               className="focus-label"
               onClick={() => select([])}
-              aria-label={t("返回全部模型", "Show all models")}
+              aria-label={comparing + t("，返回全部模型", ", show all models")}
             >
-              {t(
-                "对比中 " + selected.length + " 项",
-                "Comparing " + selected.length,
-              )}{" "}
-              <X />
+              {comparing} <X />
             </button>
           )}
           {chartItems.length > 1 && !focus && (

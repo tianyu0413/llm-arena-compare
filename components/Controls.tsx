@@ -212,7 +212,7 @@ export function SelectionBar({
   const single = count === 1;
   const jumpLabel = single
     ? t("在柱图中定位所选模型", "Locate selected model in charts")
-    : t("回到柱图", "Back to charts");
+    : t("看柱图", "Back to charts");
   const selected = t("已选 " + count, count + " selected");
   return (
     <div
@@ -225,7 +225,7 @@ export function SelectionBar({
         className="plain clear-selection"
         type="button"
         onClick={clear}
-        aria-label={t("清除勾选", "Clear selection")}
+        aria-label={selected + t("，清除勾选", ", clear selection")}
         title={t("清除勾选", "Clear selection")}
       >
         <X />

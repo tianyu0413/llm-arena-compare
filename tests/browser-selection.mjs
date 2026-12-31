@@ -89,13 +89,14 @@ export async function verifySelection({ browser, base, raw, save }) {
     );
     for (const id of picks.slice(1)) await tap(check(id));
     await bar();
+    await action("对比中 3 项，返回全部模型").waitFor();
     await save(page, "selected-price-toolbar");
     await tap(action("七榜对比"));
     await locator("dialog [data-mode]").waitFor();
     // Three long model names start in the compact leaders view on phones.
-    if (await action("按模型并排查看").isVisible()) {
+    if (await action("并排对比").isVisible()) {
       await save(page, "selected-price-leaders");
-      await tap(action("按模型并排查看"));
+      await tap(action("并排对比"));
     }
     await locator("dialog th[data-column]").first().waitFor();
     const order = await locator("dialog th[data-column]").evaluateAll((nodes) =>
@@ -128,7 +129,7 @@ export async function verifySelection({ browser, base, raw, save }) {
     const csv = readFileSync(await (await dl).path(), "utf8").split("\r\n");
     assert.equal(csv.length, 4);
     picks.forEach((id, i) => assert.ok(csv[i + 1].includes('"' + id + '"')));
-    await tap(action("回到柱图"));
+    await tap(action("看柱图"));
     await page.waitForFunction(() => scrollY === 0);
     assert.equal(
       await page.evaluate(
@@ -140,6 +141,8 @@ export async function verifySelection({ browser, base, raw, save }) {
     await action("EN").tap();
     await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
     await action("Back to charts").waitFor();
+    await action("3 selected, clear selection").waitFor();
+    await action("Comparing 3, show all models").waitFor();
     await bar();
     await save(page, "selected-actions-en-320");
     await tap(action("Export or remove"));
