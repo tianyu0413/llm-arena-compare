@@ -26,6 +26,8 @@ type Identity = TokenPrices & {
   license: string;
   context: string | null;
   router?: string;
+  /** Stop displaying the route on this UTC date, even from an older cache. */
+  routerExpiry?: string;
   priceTiers?: PriceTier[];
   timeRates?: TimeRate[];
   ambiguous?: boolean;
@@ -59,7 +61,7 @@ function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function isDate(value: unknown): value is string {
+export function isDate(value: unknown): value is string {
   return (
     typeof value === "string" &&
     /^\d{4}-\d\d-\d\d$/.test(value) &&
@@ -137,6 +139,7 @@ function identity(m: unknown): Identity {
       (m.router === undefined ||
         (typeof m.router === "string" &&
           /^[\w.-]+\/[\w.+-]+$/.test(m.router))) &&
+      (m.routerExpiry === undefined || (m.router && isDate(m.routerExpiry))) &&
       (m.ambiguous === undefined || (m.ambiguous === true && !m.router)) &&
       (m.router ||
         (!m.priceInput &&
@@ -190,6 +193,20 @@ export function decodeSnapshot(
   check(new Set(catalog.map((m) => m.id)).size === catalog.length);
   const routes = catalog.filter((m) => m.router).map((m) => m.router);
   check(new Set(routes).size === routes.length);
+  // Verify every raw identity first. Leave the historical file untouched.
+  for (const [i, m] of catalog.entries()) {
+    if (!m.routerExpiry || Date.parse(m.routerExpiry) > now) continue;
+    const { id, name, organization, license } = m;
+    catalog[i] = {
+      id,
+      name,
+      organization,
+      license,
+      priceInput: null,
+      priceOutput: null,
+      context: null,
+    };
+  }
   const boards = {} as Record<Kind, Board>;
   const used = new Set<number>();
   for (const kind of kinds) {

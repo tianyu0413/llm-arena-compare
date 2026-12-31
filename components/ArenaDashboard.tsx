@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Bookmark,
@@ -24,15 +24,13 @@ import {
   sorted,
   type Settings,
 } from "@/lib/preferences";
-import { exportText, linkFor, parseShared } from "@/lib/share";
+import { exportText, linkFor, parseShared, type View } from "@/lib/share";
 import {
   boardName,
   initialColumns,
   legacyPair,
   modelLabel,
   type Pair,
-  type Boards,
-  type Catalog,
   type Item,
   type Lang,
 } from "@/lib/watch";
@@ -51,7 +49,8 @@ import {
   SourcePanel,
 } from "./SettingsPanels";
 import { ModelDetails } from "./ModelDetails";
-import { useSettings, useSnapshot } from "./useWorkspace";
+import { useSettings } from "./useSettings";
+import { useSnapshot, type Snapshot } from "./useSnapshot";
 
 type Panel =
   | "add"
@@ -94,30 +93,23 @@ export function ArenaDashboard() {
       </main>
     );
   }
-  return (
-    <Workspace
-      key={snapshot.boards.text.fetchedAt}
-      {...snapshot}
-      {...{ pending, reload }}
-    />
-  );
+  return <Workspace {...snapshot} {...{ pending, reload }} />;
 }
 
 function Workspace({
   boards,
   all,
-  offline,
+  fallback,
   pending,
   reload,
-}: {
-  boards: Boards;
-  all: Catalog;
-  offline: boolean;
+}: Snapshot & {
   pending: boolean;
   reload: () => void;
 }) {
-  const { settings: s, setSettings, blocked } = useSettings(all);
-  const [shared, setShared] = useState(() => parseShared(location.search, all));
+  const [query, setQuery] = useState(() => location.search);
+  const [view, setView] = useState<Partial<View>>({});
+  const link = useMemo(() => parseShared(query, all), [query, all]);
+  const shared = link && { ...link, ...view };
   const [legacy, setLegacy] = useState(
     () =>
       !shared && new URLSearchParams(location.search).get("board") === "code",
@@ -128,12 +120,45 @@ function Workspace({
   const [panel, open] = useState<Panel>();
   const [notice, notify] = useState<Notice>();
   const [manual, setManual] = useState("");
+  const {
+    settings: s,
+    setSettings,
+    blocked,
+  } = useSettings(all, (next) => {
+    // An action in another tab can remove a model while a dialog is open.
+    // Never silently point the confirmation at a different selection.
+    const remaining =
+      next.watch.length > 1
+        ? marked.filter((id) => next.watch.includes(id))
+        : [];
+    if (remaining.length !== marked.length) {
+      setMarked(remaining);
+      if (
+        remaining.length < 2 ||
+        (temporaryRef && !remaining.includes(temporaryRef))
+      )
+        setTemporaryRef(undefined);
+    }
+    if (hover && !shared && !next.watch.includes(hover)) highlight("");
+    if (
+      (panel === "examples" && !next.example) ||
+      (panel === "expired" && !next.unavailable.length) ||
+      (panel === "remove" && remaining.length !== marked.length) ||
+      (typeof panel === "object" &&
+        "item" in panel &&
+        !next.watch.includes(panel.item.id)) ||
+      (!shared &&
+        next.watch.length < 2 &&
+        (panel === "overview" || panel === "columns"))
+    )
+      open(undefined);
+  });
   const timer = useRef(0);
   const listBeforeSearch = useRef(s.watch);
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
-    if (shared || panel) return;
+    if (link || panel) return;
     function shortcut(e: KeyboardEvent) {
       if (e.isComposing || e.repeat || e.altKey || e.defaultPrevented) return;
       if (
@@ -152,7 +177,7 @@ function Workspace({
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [shared, panel, s.watch]);
+  }, [link, panel, s.watch]);
   const t: Lang = (zh, en) => (s.language === "en" ? en : zh);
   const pair = shared?.pair ?? (legacy ? legacyPair : s.pair);
   const visible = shared ? initialColumns : s.visible;
@@ -164,19 +189,22 @@ function Workspace({
   const ids = shared?.ids ?? s.watch;
   const find = (ids: string[]) => ids.flatMap((id) => all.get(id) ?? []);
   const rows = sorted(find(ids), shared ? [] : s.pins, pair, sort);
-  const selected = shared ? [] : marked.filter((id) => ids.includes(id));
+  const selected =
+    shared || ids.length < 2 ? [] : marked.filter((id) => ids.includes(id));
   const focus = selected.length >= 2;
   const chartItems = focus ? find(selected) : find(ids);
-  const baseline =
-    shared?.baseline ??
-    (focus
+  const baseline = shared
+    ? ids.includes(shared.baseline)
+      ? shared.baseline
+      : ""
+    : focus
       ? temporaryRef !== undefined &&
         (!temporaryRef || selected.includes(temporaryRef))
         ? temporaryRef
         : selected.includes(s.baseline)
           ? s.baseline
           : selected[0]
-      : s.baseline);
+      : s.baseline;
   const colors = modelColors([...s.colors, ...ids]);
   const chosen = selected.length
     ? rows.filter((m) => selected.includes(m.id))
@@ -202,11 +230,12 @@ function Workspace({
     );
   }
   function select(next: string[]) {
-    if (next.length < 2) setTemporaryRef(undefined);
+    if (next.length < 2 || (temporaryRef && !next.includes(temporaryRef)))
+      setTemporaryRef(undefined);
     setMarked(next);
   }
   function leave() {
-    setShared(undefined);
+    setQuery("");
     setLegacy(false);
     const url = new URL(location.href);
     for (const key of ["board", "models", "boards", "ref"])
@@ -215,7 +244,7 @@ function Workspace({
   }
   function changeBoard(slot: 0 | 1, k: Kind) {
     const next = replaceBoard(pair, slot, k);
-    if (shared) setShared({ ...shared, pair: next });
+    if (shared) setView({ ...view, pair: next });
     else {
       if (legacy) leave();
       patch({ pair: next, sort: undefined });
@@ -223,7 +252,7 @@ function Workspace({
     close();
   }
   function onBaseline(id: string) {
-    if (shared) setShared({ ...shared, baseline: id });
+    if (shared) setView({ ...view, baseline: id });
     else if (focus) setTemporaryRef(id);
     else patch({ baseline: id });
   }
@@ -234,12 +263,16 @@ function Workspace({
     const after = removeModels(s, ids);
     setSettings(after);
     if (!after.watch.length) window.scrollTo({ top: 0, behavior: "instant" });
-    select(selected.filter((id) => !ids.includes(id)));
+    select(
+      after.watch.length < 2 ? [] : selected.filter((id) => !ids.includes(id)),
+    );
     close();
     toast(
       t(
         "已移除 " + ids.length + " 个模型",
-        "Removed " + ids.length + " models",
+        ids.length === 1
+          ? "Removed 1 model"
+          : "Removed " + ids.length + " models",
       ),
       {
         after,
@@ -441,12 +474,17 @@ function Workspace({
             </div>
           )}
         </div>
-        {offline && (
+        {fallback && (
           <div className="message" role="status">
-            {t(
-              "榜单更新失败，正在使用此浏览器上次保存的快照。",
-              "Refresh failed. Showing the last snapshot saved in this browser.",
-            )}
+            {fallback === "older"
+              ? t(
+                  "新响应较旧或不完整，已保留本机快照。",
+                  "Older or incomplete response. Keeping the last good snapshot.",
+                )
+              : t(
+                  "榜单更新失败，正在使用此浏览器上次保存的快照。",
+                  "Refresh failed. Showing the last snapshot saved in this browser.",
+                )}
             <button className="plain" disabled={pending} onClick={reload}>
               <RefreshCw />
               {t("重试", "Retry")}
@@ -471,7 +509,9 @@ function Workspace({
           <p className="message">
             {t(
               "链接中有 " + shared.missing + " 个型号已下榜或无法唯一匹配。",
-              shared.missing + " linked models unavailable or ambiguous.",
+              shared.missing === 1
+                ? "1 linked model unavailable or ambiguous."
+                : shared.missing + " linked models unavailable or ambiguous.",
             )}
           </p>
         )}
@@ -479,7 +519,9 @@ function Workspace({
           <button className="plain expired" onClick={() => open("expired")}>
             {t(
               "暂缺 " + s.unavailable.length + " 个历史型号",
-              s.unavailable.length + " saved models unavailable",
+              s.unavailable.length === 1
+                ? "1 saved model unavailable"
+                : s.unavailable.length + " saved models unavailable",
             )}
             <ChevronDown />
           </button>
@@ -605,7 +647,9 @@ function Workspace({
           pair={pair}
           watch={s.watch}
           toggle={(id) => {
-            if (selected.includes(id)) select(selected.filter((m) => m !== id));
+            if (s.watch.includes(id) && s.watch.length <= 2) select([]);
+            else if (selected.includes(id))
+              select(selected.filter((m) => m !== id));
             setSettings((p) =>
               p.watch.includes(id) ? removeModels(p, [id]) : addModels(p, [id]),
             );
@@ -655,7 +699,7 @@ function Workspace({
         ) : (
           <ManagePanel
             {...dialog}
-            item={panel.item}
+            item={all.get(panel.item.id) ?? panel.item}
             settings={s}
             {...(rows.length === 1 ? { exports: { markdown, download } } : {})}
             patch={patch}
@@ -690,6 +734,7 @@ function Workspace({
         <Modal {...dialog} title={t("请手动复制", "Copy manually")}>
           <textarea
             readOnly
+            aria-label={t("待复制内容", "Text to copy")}
             value={manual}
             onFocus={(e) => e.target.select()}
           />
@@ -711,7 +756,10 @@ function Workspace({
           <button
             className="plain danger"
             onClick={() => {
-              patch({ unavailable: [] });
+              patch({
+                unavailable: [],
+                colors: s.colors.filter((id) => !s.unavailable.includes(id)),
+              });
               close();
             }}
           >

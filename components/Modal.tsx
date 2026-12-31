@@ -29,7 +29,9 @@ export function Modal({
       window.innerWidth > root.clientWidth,
     );
     dialog.showModal();
-    dialog.querySelector<HTMLInputElement>("input[type=search]")?.focus();
+    dialog
+      .querySelector<HTMLElement>("input[type=search],textarea[readonly]")
+      ?.focus();
     return () => {
       dialog.close();
       root.classList.remove("reserve-scrollbar");

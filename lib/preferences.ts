@@ -47,9 +47,9 @@ export function loadSettings(all: Catalog, read: Read): Settings {
   const visible = columns.filter((c) => savedColumns?.includes(c));
   // Retain canonical IDs temporarily absent from a release without
   // counting them as selected or substituting similarly named models.
-  const unavailable = (readList(read, prefix + "watch.v2") ?? []).filter(
-    (id) => id.includes("/") && !all.has(id),
-  );
+  const unavailable = [
+    ...new Set(readList(read, prefix + "watch.v2") ?? []),
+  ].filter((id) => id.includes("/") && !all.has(id));
   const firstVisit =
     ["watch.v2", "favorites", "text:favorites", "code:favorites"].every(
       (k) => read(prefix + k) === null,
@@ -82,8 +82,8 @@ export function loadSettings(all: Catalog, read: Read): Settings {
       : undefined,
     colors: [
       ...new Set([
-        ...(readList(read, prefix + "colors") ?? []).filter((id) =>
-          all.has(id),
+        ...(readList(read, prefix + "colors") ?? []).filter(
+          (id) => all.has(id) || id.includes("/"),
         ),
         ...watch,
       ]),

@@ -1,6 +1,6 @@
 import sources from "../data/boards.json" with { type: "json" };
 import aliases from "../data/router-aliases.json" with { type: "json" };
-import { validTimeRates } from "../lib/arena.ts";
+import { isDate, validTimeRates } from "../lib/arena.ts";
 
 export const dataset = "lmarena-ai/leaderboard-dataset";
 export const routerUrl = "https://openrouter.ai/api/v1/models";
@@ -48,12 +48,7 @@ export function consistentSource(get = query) {
 }
 
 function validDate(date) {
-  return (
-    typeof date === "string" &&
-    /^\d{4}-\d\d-\d\d$/.test(date) &&
-    Date.parse(date) <= Date.now() &&
-    new Date(date).toISOString().slice(0, 10) === date
-  );
+  return isDate(date) && Date.parse(date) <= Date.now();
 }
 
 const where = (category) => '"category"=\'' + category + "'";
@@ -249,7 +244,9 @@ export function reference(row, models) {
   if (/[:~]|\b(batch|free|latest)\b/i.test(id)) return {};
   if (
     alias &&
-    (id !== alias.id || model.canonical_slug !== (alias.canonical ?? alias.id))
+    (id !== alias.id ||
+      model.canonical_slug !== (alias.canonical ?? alias.id) ||
+      (alias.hf && model.hugging_face_id !== alias.hf))
   )
     return {};
   if (
@@ -257,15 +254,17 @@ export function reference(row, models) {
     !model.architecture.output_modalities.includes("text")
   )
     return {};
+  const expiry = model.expiration_date;
   if (
     model.alias_target ||
-    (model.expiration_date && Date.parse(model.expiration_date) <= Date.now())
+    (expiry != null && (!isDate(expiry) || Date.parse(expiry) <= Date.now()))
   )
     return {};
   const priceTiers = tiers(model.pricing?.overrides);
   const timeRates = dailyRates(model.pricing?.overrides);
   return {
     router: id,
+    ...(expiry ? { routerExpiry: expiry } : {}),
     priceInput: perMillion(model.pricing?.prompt),
     priceOutput: perMillion(model.pricing?.completion),
     context:
@@ -344,6 +343,14 @@ export async function refresh(
   let prior, historySource;
   try {
     prior = await history(config, current.date, get, category);
+    // A lagging full split can otherwise silently skip a known release.
+    const known = old?.date === current.date ? old.previousDate : old?.date;
+    if (
+      !prior.rows.some((m) => m.rank === 1) ||
+      (known && prior.date < known) ||
+      (prior.date === old?.date && prior.rows.length < old.models.length)
+    )
+      throw Error("Incomplete or regressed history " + kind);
     historySource = "full";
   } catch (e) {
     if (e instanceof RevisionError || old?.date === current.date) throw e;

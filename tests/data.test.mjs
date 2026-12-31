@@ -10,7 +10,7 @@ import {
   refresh,
   consistentSource,
 } from "../scripts/source.mjs";
-import { collect, localBoard } from "../scripts/snapshot.mjs";
+import { collect } from "../scripts/snapshot.mjs";
 import sources from "../data/boards.json" with { type: "json" };
 import aliases from "../data/router-aliases.json" with { type: "json" };
 
@@ -49,9 +49,13 @@ function response(rows, rev = revision) {
   };
 }
 
+function priceList(...data) {
+  return { data, total_count: data.length, links: { next: null } };
+}
+
 function makeSource(customize = () => {}) {
   return {
-    load: async () => ({ data: [quote] }),
+    load: async () => priceList(quote),
     query: async (config, p) => {
       const category = p.where.match(/"category"='([a-z_]+)'/)[1];
       const prior = p.split === "full";
@@ -116,7 +120,7 @@ test("missing, changed or mixed revisions abort the entire refresh", async () =>
       if (category === "coding" && stage === p.split)
         data.revision = "b".repeat(40);
     });
-    await assert.rejects(collect({}, mixed), /revision/);
+    await assert.rejects(collect(undefined, mixed), /revision/);
   }
   const get = (_, { offset }) => ({
     num_rows_total: 101,
@@ -159,8 +163,33 @@ test("prices keep only explicit standard text tiers, missing prices stay null", 
   );
 });
 
+test("incomplete or paginated OpenRouter responses cannot replace good prices", async () => {
+  const old = await collect(undefined, makeSource());
+  const before = structuredClone(old);
+  const page = priceList(quote);
+  for (const payload of [
+    { data: page.data },
+    { data: page.data, links: page.links },
+    { data: page.data, total_count: 1 },
+    { ...page, links: {} },
+    { ...page, links: { next: "?offset=1" } },
+    { ...page, total_count: 2 },
+    { ...page, total_count: 0 },
+    { ...page, total_count: "1" },
+    priceList(quote, quote),
+    priceList(quote, null),
+    priceList(quote, { id: " " }),
+  ]) {
+    await assert.rejects(
+      collect(old, { ...makeSource(), load: async () => payload }),
+      /OpenRouter/,
+    );
+  }
+  assert.deepEqual(old, before);
+});
+
 test("compact snapshot round trips all boards and distinguishes unknown from zero", async () => {
-  const snapshot = await collect({}, makeSource());
+  const snapshot = await collect(undefined, makeSource());
   const boards = decodeSnapshot(snapshot, Date.parse("2025-01-15T23:59:59Z"));
   assert.deepEqual(Object.keys(boards), kinds);
   assert.equal(snapshot.catalog.length, 2);
@@ -178,7 +207,7 @@ test("compact snapshot round trips all boards and distinguishes unknown from zer
     assert.equal(board.models[1].change, -1);
     assert.equal(board.models[0].priceInput, "2");
     assert.equal(board.models[1].priceInput, null);
-    assert.equal(localBoard(snapshot, kind).models[1].rank, 2);
+    assert.equal(board.models[1].rank, 2);
   }
   assert.equal(
     decodeSnapshot(snapshot, Date.parse("2025-01-16")).text.stale,
@@ -188,21 +217,18 @@ test("compact snapshot round trips all boards and distinguishes unknown from zer
 
 test("daily UTC rates survive packing, invalid or ambiguous schedules fail closed", async () => {
   const src = makeSource();
-  src.load = async () => ({
-    data: [
-      {
-        ...quote,
-        pricing: {
-          ...quote.pricing,
-          overrides: [
-            { utc_start: 2130, utc_end: 100, prompt: "5e-6" },
-            { utc_start: 100, utc_end: 2130, completion: "3e-6" },
-          ],
-        },
+  src.load = async () =>
+    priceList({
+      ...quote,
+      pricing: {
+        ...quote.pricing,
+        overrides: [
+          { utc_start: 2130, utc_end: 100, prompt: "5e-6" },
+          { utc_start: 100, utc_end: 2130, completion: "3e-6" },
+        ],
       },
-    ],
-  });
-  const snapshot = await collect({}, src);
+    });
+  const snapshot = await collect(undefined, src);
   const boards = decodeSnapshot(snapshot);
   const morning = {
     utcStart: "01:00",
@@ -246,6 +272,51 @@ test("daily UTC rates survive packing, invalid or ambiguous schedules fail close
   assert.throws(() => decodeSnapshot(snapshot), /Invalid Arena snapshot/);
 });
 
+test("expired cached routes lose all pricing and context without changing identity or ranks", async () => {
+  const src = makeSource();
+  src.load = async () =>
+    priceList({
+      ...quote,
+      expiration_date: "2099-03-01",
+      pricing: {
+        ...quote.pricing,
+        overrides: [
+          { min_prompt_tokens: 100, prompt: "0.01" },
+          { utc_start: 700, utc_end: 900, completion: "0.02" },
+        ],
+      },
+    });
+  const snapshot = await collect(undefined, src);
+  const initial = structuredClone(snapshot);
+  const cutoff = Date.parse("2099-03-01T00:00:00Z");
+  const before = decodeSnapshot(snapshot, cutoff - 1);
+  const after = decodeSnapshot(snapshot, cutoff);
+  for (const kind of kinds) {
+    const active = before[kind].models[0];
+    assert.equal(active.router, quote.id);
+    assert.equal(active.routerExpiry, "2099-03-01");
+    assert.equal(active.priceTiers.length, 1);
+    assert.equal(active.timeRates.length, 1);
+    const expected = {
+      ...active,
+      context: null,
+      priceInput: null,
+      priceOutput: null,
+    };
+    for (const field of ["router", "routerExpiry", "priceTiers", "timeRates"])
+      delete expected[field];
+    assert.deepEqual(after[kind].models[0], expected);
+    assert.deepEqual(after[kind].models[1], before[kind].models[1]);
+  }
+  assert.deepEqual(snapshot, initial);
+  snapshot.catalog[0].routerExpiry = "2099-02-29";
+  assert.throws(() => decodeSnapshot(snapshot), /Invalid Arena snapshot/);
+  delete snapshot.catalog[0].routerExpiry;
+  assert.equal(decodeSnapshot(snapshot, cutoff).text.models[0].router, quote.id);
+  snapshot.catalog[1].routerExpiry = "2099-03-01";
+  assert.throws(() => decodeSnapshot(snapshot), /Invalid Arena snapshot/);
+});
+
 test("same names on any board stay isolated and retain legacy singleton IDs", async () => {
   const duplicate = makeSource((page, config, p, category) => {
     if (
@@ -258,7 +329,7 @@ test("same names on any board stay isolated and retain legacy singleton IDs", as
     page.rows.push({ ...m, row_idx: 301, row: { ...m.row, rank: 3 } });
     page.num_rows_total++;
   });
-  const data = await collect({}, duplicate);
+  const data = await collect(undefined, duplicate);
   const boards = decodeSnapshot(data);
   const items = Object.values(boards)
     .flatMap((b) => b.models)
@@ -271,8 +342,8 @@ test("same names on any board stay isolated and retain legacy singleton IDs", as
 });
 
 test("history fallback identifies snapshot, rejects regression and never replaces with partial data", async () => {
-  const old = await collect({}, makeSource());
-  const prior = localBoard(old, "coding");
+  const old = await collect(undefined, makeSource());
+  const prior = decodeSnapshot(old).coding;
   const latest = async () => ({ date: "2025-01-17", rows: [row] });
   const offline = async () => {
     throw Error("offline");
@@ -320,8 +391,63 @@ test("history fallback identifies snapshot, rejects regression and never replace
   assert.equal(JSON.stringify(old), before);
 });
 
+test("history cannot silently skip a known release on retries or on a new date", async () => {
+  const old = await collect(undefined, makeSource());
+  const latest = "2025-01-17";
+  const next = makeSource((page, _, p) => {
+    if (p.split === "latest")
+      for (const { row } of page.rows) row.leaderboard_publish_date = latest;
+  });
+  const stale = makeSource((page, _, p) => {
+    if (p.split === "full")
+      for (const { row } of page.rows) row.leaderboard_publish_date = "2025-01-01";
+  });
+  const offline = makeSource((_, config, p) => {
+    if (p.split === "full" && config === "webdev") throw Error("offline");
+  });
+  await assert.rejects(collect(old, stale), /regressed history/);
+  await assert.rejects(collect(old, offline), /offline/);
+  const recovered = decodeSnapshot(await collect(old, next));
+  for (const b of Object.values(recovered)) {
+    assert.equal(b.historySource, "snapshot");
+    assert.equal(b.previousDate, date);
+    assert.equal(b.date, latest);
+    assert.deepEqual(b.models.map((m) => m.change), [0, 0]);
+  }
+  const { text, code } = decodeSnapshot(old);
+  const migrated = decodeSnapshot(await collect({ text, code }, next));
+  assert.equal(migrated.text.previousDate, date);
+  assert.equal(migrated.code.previousDate, date);
+  assert.equal(migrated.math.historySource, "full");
+  assert.equal(migrated.math.previousDate, earlier);
+});
+
+test("damaged files require complete online data to rebuild, never a guessed comparison", async () => {
+  const old = await collect(undefined, makeSource());
+  const broken = structuredClone(old);
+  broken.boards.text.rows[0][1] = 9999;
+  const { text, code } = decodeSnapshot(old);
+  text.models[0].rank = 9999;
+  const offline = makeSource((page, config, p) => {
+    if (p.split === "latest") {
+      for (const { row } of page.rows) row.leaderboard_publish_date = "2025-01-17";
+    } else if (config === "webdev") throw Error("offline");
+  });
+  for (const bad of [null, {}, broken, { text, code }]) {
+    const copy = structuredClone(bad);
+    await assert.rejects(collect(bad, offline), /damaged snapshot.*code/);
+    const rebuilt = await collect(bad, makeSource());
+    assert.deepEqual(rebuilt.boards, old.boards);
+    assert.deepEqual(rebuilt.catalog, old.catalog);
+    assert.deepEqual(bad, copy);
+  }
+  const firstSync = decodeSnapshot(await collect(undefined, offline));
+  assert.equal(firstSync.code.previousDate, null);
+  assert.equal(firstSync.code.models[0].change, null);
+});
+
 test("bad network or storage payloads are rejected before UI fallback storage is updated", async () => {
-  const good = await collect({}, makeSource());
+  const good = await collect(undefined, makeSource());
   const mutations = [
     (data) => delete data.boards.code,
     (data) => (data.boards.math.category = "overall"),
@@ -376,10 +502,16 @@ test("reviewed paid routes require the full dated name, provider and canonical v
       ...quote,
       id: route.id,
       canonical_slug: route.canonical ?? route.id,
+      hugging_face_id: route.hf,
     };
     assert.ok(!seen.has(exact.canonical_slug));
     seen.add(exact.canonical_slug);
     assert.equal(reference(m, [exact]).router, route.id);
+    if (route.hf) {
+      for (const hugging_face_id of [null, route.hf + "-next"]) {
+        assert.deepEqual(reference(m, [{ ...exact, hugging_face_id }]), {});
+      }
+    }
     assert.deepEqual(
       reference(m, [
         { ...exact, canonical_slug: exact.canonical_slug + "-next" },
@@ -418,6 +550,51 @@ test("reviewed paid routes require the full dated name, provider and canonical v
   );
 });
 
+test("mutable bare routes keep prices only for the reviewed dated or weight release", async () => {
+  const cases = [
+    {
+      organization: "openai",
+      model_name: "GPT-4.1 mini (2025-04-14)",
+      id: "openai/gpt-4.1-mini",
+      canonical_slug: "openai/gpt-4.1-mini-2025-04-14",
+    },
+    {
+      organization: "deepseek",
+      model_name: "DeepSeek-V3",
+      id: "deepseek/deepseek-chat",
+      canonical_slug: "deepseek/deepseek-chat-v3",
+      hugging_face_id: "deepseek-ai/DeepSeek-V3",
+    },
+  ];
+  for (const { organization, model_name, ...route } of cases) {
+    const src = makeSource((page) => {
+      const target = page.rows[1]?.row;
+      if (target) Object.assign(target, { organization, model_name });
+    });
+    for (const override of [
+      {},
+      { canonical_slug: null },
+      { canonical_slug: route.canonical_slug + "-latest" },
+      { alias_target: "newer" },
+      ...(route.hugging_face_id
+        ? [{ hugging_face_id: "deepseek-ai/DeepSeek-V3.1" }]
+        : []),
+    ]) {
+      src.load = async () => priceList(quote, { ...quote, ...route, ...override });
+      const packed = await collect(undefined, src);
+      const verified = !Object.keys(override).length;
+      for (const b of Object.values(decodeSnapshot(packed))) {
+        const target = b.models[1];
+        assert.equal(target.name, model_name);
+        assert.equal(target.rank, 2);
+        assert.equal(target.router, verified ? route.id : undefined);
+        assert.equal(target.priceInput, verified ? "2" : null);
+        assert.equal(target.context, verified ? "8192" : null);
+      }
+    }
+  }
+});
+
 test("distinct Arena IDs sharing a standard route or canonical target all lose prices, never scores", async () => {
   for (const collision of ["same route", "same canonical"]) {
     const sources = makeSource((page, _, params) => {
@@ -437,6 +614,7 @@ test("distinct Arena IDs sharing a standard route or canonical target all lose p
     const common = {
       ...quote,
       canonical_slug: "lab/alpha",
+      expiration_date: "2099-01-01",
       pricing: {
         ...quote.pricing,
         overrides: [
@@ -445,19 +623,19 @@ test("distinct Arena IDs sharing a standard route or canonical target all lose p
         ],
       },
     };
-    sources.load = async () => ({
-      data: [
+    sources.load = async () =>
+      priceList(
         common,
         { ...common, id: "lab/beta" },
         { ...quote, id: "lab/alpha-1" },
-      ],
-    });
-    const snapshot = await collect({}, sources);
+      );
+    const snapshot = await collect(undefined, sources);
     const { models } = decodeSnapshot(snapshot).text;
     assert.equal(models.length, 3);
     assert.equal(models[1].router, "lab/alpha-1");
     for (const m of [models[0], models[2]]) {
       assert.equal(m.router, undefined);
+      assert.equal(m.routerExpiry, undefined);
       assert.equal(m.context, null);
       assert.equal(m.priceInput, null);
       assert.equal(m.priceOutput, null);

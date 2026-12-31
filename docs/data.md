@@ -47,12 +47,15 @@ Arena 汇总用户成对比较的偏好。[数据卡](https://huggingface.co/dat
 
 ### 可核查的路由版本
 
-同厂商、完整型号直接匹配时，保留日期、版本、大小与档位。另有 17 条因日期括号、标点或厂商命名空间不同，按 [逐项核对的映射表](../data/router-aliases.json) 匹配。每条都要求 Arena 厂商与完整型号、OpenRouter 标准 `id` 和实际 `canonical_slug` 同时吻合。表中省略 `canonical` 表示它必须与 `id` 相同。映射只补充价格和上下文，不改变自选 ID 或榜单身份。
+同厂商、完整型号直接匹配时，保留日期、版本、大小与档位。另有 33 条因日期括号、标点、词序或厂商命名空间不同，按 [逐项核对的映射表](../data/router-aliases.json) 匹配。每条都要求 Arena 厂商与完整型号、OpenRouter 标准 `id` 和实际 `canonical_slug` 同时吻合。表中省略 `canonical` 表示它必须与 `id` 相同。若表中有 `hf`，还要匹配 OpenRouter 的 `hugging_face_id`。映射只补充价格和上下文，不改变自选 ID 或榜单身份。
 
 - 例如 GPT-4o 的 2024-05-13 与 2024-08-06 两次发布分别匹配带日期的路由。Qwen3.8-Max (0902) 对应 `qwen/qwen3.8-max-0902`，并要求 `canonical_slug` 为 `qwen/qwen3.8-max-20260902`。
+- 对于没有日期的路由名，日期从实际版本核对。例如 [GPT-4.1 mini](https://openrouter.ai/api/v1/models/openai/gpt-4.1-mini-2025-04-14/endpoints) 必须指向 2025-04-14 版，[Claude Sonnet 4.5](https://openrouter.ai/api/v1/models/anthropic/claude-4.5-sonnet-20250929/endpoints) 必须指向 20250929 版。仅匹配无额外推理档位的对应条目。Claude Opus 4.5 在两边的日期不同，未配价。
+- [Qwen3 Coder](https://openrouter.ai/api/v1/models/qwen/qwen3-coder-480b-a35b-07-25/endpoints) 和 Qwen3 235B Instruct 以及 DeepSeek-V3、V3 (0324)、V3.1 共五项额外核对完整权重标识。例如 [deepseek-chat](https://openrouter.ai/api/v1/models/deepseek/deepseek-chat-v3/endpoints) 只在实际版本为 `deepseek/deepseek-chat-v3` 且权重标识为 `deepseek-ai/DeepSeek-V3` 时匹配。
 - 更新时若路由已到期、别名的实际版本变动、出现多个候选、或多个 Arena 型号指向同一路由或同一实际版本，相关价格和上下文均回退为未知，榜单记录保留。新增人工映射前应核对服务方、完整型号、版本及档位，再运行回归测试。
+- OpenRouter SDK 的 `esm/models/model.d.ts` 将 `expiration_date` 解释为路由可能被移除的日期。快照用 `routerExpiry` 保存该预告。为避免推荐可能失效的价格，读取快照时从当日 UTC 零时起隐藏路由、全部价格和上下文。榜单身份与名次照常保留。此规则无法预知快照生成后新增或变更的预告。
 
-2026-12-31 复核时，524 个独立条目中有 77 个具备完整参考价和上下文，分别对应 77 条互异的标准路由及实际版本。其余条目缺报价并不代表免费。以下为同批核对的全部长输入阶梯，单位为美元 / 百万文本 Token，后续变化以实际快照为准。
+2026-12-31 复核时，524 个独立条目中有 93 个具备完整参考价和上下文，分别对应 93 条互异的标准路由及实际版本。其中 4 条含到期预告。其余条目缺报价并不代表免费。以下为同批核对的全部长输入阶梯，单位为美元 / 百万文本 Token，后续变化以实际快照为准。
 
 | 模型 | 基础输入 / 输出 | 输入超过的阈值（Token） | 阶梯输入 / 输出 |
 | --- | ---: | ---: | ---: |
@@ -71,8 +74,10 @@ Arena 汇总用户成对比较的偏好。[数据卡](https://huggingface.co/dat
 使用 Node 22.13+ 或 24。安装依赖后运行 `npm run snapshot`、`npm test`，重新构建后生效。项目不启用定时写入。运行中的 API 只读随构建附带的快照，无需令牌。请保留上次有效快照用于回退。
 
 1. [配置表](../data/boards.json) 决定每榜的配置和类别。通过 [HF filter](https://huggingface.co/docs/dataset-viewer/filter) 每页读取至多 100 行，校验 `x-revision`、总数、页长、索引、日期、截断标志、类别、名次和指标。历史先按发布日期降序找上期，再按日期完整读回。请求超时为 30 秒，最多尝试三次。
-2. 缺页、同批版本不一致、日期倒退、同日行数减少、关键指标无效或价格源失败时退出并保留旧文件。历史取数失败时，如本地已有同日榜单则保留原文件。如无较旧可比快照，首次同步可保留当期分数并显示未知变化。写入前使用与客户端相同的解码器检查数据，再用同目录临时文件原子替换。
-3. `/api/arena` 返回一次性聚合数据，目录去重，各榜元组依次为目录索引、排名、分数、区间、票数、变化。`/api/arena/text` 和 `/api/arena/code` 保留旧接口，后者始终指 WebDev。按 UTC 日历计算，超过七天的榜单标为陈旧。
+2. 当期缺页、同批版本不一致、日期倒退、同日行数减少、关键指标无效或价格源失败时退出并保留旧文件。历史取数失败或落后于已知发布时，如果本地已有同日榜单则保留原文件，有较旧有效榜单则用它作对照并标出快照日期。首次同步无历史时可保留当期分数并显示未知变化。
+3. OpenRouter 目前一次返回完整模型目录。本次共 489 条，`total_count` 与条数一致，`links.next` 为 `null`。如果这些字段缺失、接口改为分页、条数不符、路由 ID 缺失或重复，更新会停止并保留旧文件。请根据官方接口的最新说明核实变化再更新脚本。
+4. 历史回退前先校验本地数据。旧文件损坏时只允许七榜当期及历史全部通过在线验证后重建。写入前使用与客户端相同的解码器检查数据，再用同目录临时文件原子替换。
+5. `/api/arena` 返回一次性聚合数据，目录去重，各榜元组依次为目录索引、排名、分数、区间、票数、变化。`/api/arena/text` 和 `/api/arena/code` 保留旧接口，后者始终指 WebDev。按 UTC 日历计算，超过七天的榜单标为陈旧。
 
 ## English summary
 
@@ -84,4 +89,6 @@ The table above records the 2026-12-31 audit. Each change equals the previous of
 
 Base rates reflect default conditions at snapshot time. Long-input tiers apply strictly above the published threshold. Daily UTC windows include the start and exclude the end, and may cross midnight. We omit overlapping, weekday-specific or compound schedules and per-unit overrides. The site does not compute a live bill.
 
-Run `npm run snapshot` and `npm test` manually before rebuilding. The updater checks a single dataset revision, pagination, dates, metrics and the decoded payload before atomically replacing the bundled file. No remote writes or scheduled updates are enabled.
+On 2026-12-31, 93 of 524 entries had reference input and output prices and context limits. Five reviewed routes also require an exact Hugging Face model ID. Four routes carried a possible expiration date. From that UTC date, the decoder withholds those prices and limits even when reading a cached snapshot.
+
+Run `npm run snapshot` and `npm test` manually before rebuilding. The updater checks a single dataset revision, pagination, dates, metrics and the decoded payload before atomically replacing the bundled file. OpenRouter must return the entire catalog with a matching `total_count`, unique route IDs and `links.next` set to null. A change to pagination requires review. History cannot silently skip a known release. Replacing a damaged local file requires complete current and previous releases for all seven boards. No remote writes or scheduled updates are enabled.

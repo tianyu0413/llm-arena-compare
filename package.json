@@ -23,7 +23,7 @@
     "check": "npm run lint && npm run build",
     "snapshot": "node --experimental-strip-types scripts/update.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "test:browser": "node tests/browser.mjs"
+    "test:browser": "node tests/browser.mjs && node tests/browser-resilience.mjs"
   },
   "overrides": {
     "postcss": "^8.5.15"

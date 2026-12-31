@@ -173,6 +173,9 @@ dialog p {
   font-weight: 550;
   overflow-wrap: anywhere;
 }
+dialog textarea:focus-visible {
+  outline-offset: -2px;
+}
 dialog textarea {
   min-height: 175px;
   padding: 10px;

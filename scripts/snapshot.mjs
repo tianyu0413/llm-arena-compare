@@ -1,4 +1,5 @@
 import sources from "../data/boards.json" with { type: "json" };
+import { decodeSnapshot, isDate } from "../lib/arena.ts";
 import {
   dataset,
   routerUrl,
@@ -12,6 +13,7 @@ const kinds = Object.keys(sources);
 function clearQuote(model) {
   model.priceInput = model.priceOutput = model.context = null;
   delete model.router;
+  delete model.routerExpiry;
   delete model.priceTiers;
   delete model.timeRates;
 }
@@ -115,37 +117,59 @@ export function pack(boards, fetchedAt, prices = []) {
   };
 }
 
-// Pre-migration snapshots already contained text and WebDev. Only rank and
-// exact identity are needed when the official previous release is unavailable.
-export function localBoard(snapshot, kind) {
-  if (!snapshot.schema) return snapshot[kind];
-  const board = snapshot.boards[kind];
-  if (!board) return;
+// Only the old two-board format predates the shared snapshot decoder.
+function previousBoards(snapshot) {
+  if (snapshot === undefined) return {};
   if (
-    snapshot.schema !== 1 ||
-    board.config !== sources[kind].config ||
-    board.category !== sources[kind].category ||
-    board.count !== board.rows.length ||
-    !board.count
+    snapshot?.schema !== undefined ||
+    !snapshot?.text ||
+    !snapshot.code ||
+    snapshot.boards
   )
-    throw Error("Invalid previous snapshot " + kind);
-  const models = board.rows.map(([index, rank]) => {
-    const model = snapshot.catalog[index];
+    return decodeSnapshot(snapshot);
+  for (const kind of ["text", "code"]) {
+    const { date, previousDate, models } = snapshot[kind];
     if (
-      !model?.name ||
-      !model.organization ||
-      !Number.isSafeInteger(rank) ||
-      rank < 1
+      !isDate(date) ||
+      Date.parse(date) > Date.now() ||
+      (previousDate != null &&
+        (!isDate(previousDate) || previousDate >= date)) ||
+      !Array.isArray(models) ||
+      !models.some((m) => m?.rank === 1) ||
+      models.some(
+        (m) =>
+          !m?.name?.trim() ||
+          !m.organization?.trim() ||
+          !Number.isSafeInteger(m.rank) ||
+          m.rank < 1 ||
+          m.rank > models.length,
+      )
     )
-      throw Error("Invalid previous rank " + kind);
-    return { ...model, rank };
-  });
-  return { date: board.date, models };
+      throw Error("Invalid legacy board " + kind);
+  }
+  return { text: snapshot.text, code: snapshot.code };
 }
 
-export async function collect(old = {}, { load = read, query, report } = {}) {
-  const { data } = await load(routerUrl);
+export async function collect(old, { load = read, query, report } = {}) {
+  let cached;
+  try {
+    cached = previousBoards(old);
+  } catch (e) {
+    console.warn("Damaged snapshot, requiring full online history:", e.message);
+  }
+  const { data, total_count, links } = await load(routerUrl);
   if (!Array.isArray(data) || !data.length) throw Error("Empty prices");
+  // This endpoint currently returns the entire public catalog. An API change
+  // must not turn a valid-looking first page into the new price snapshot.
+  if (total_count !== data.length || links?.next !== null)
+    throw Error(
+      "Incomplete OpenRouter catalog or API change: expected total_count to match and links.next to be null",
+    );
+  if (
+    data.some((m) => typeof m?.id !== "string" || !m.id.trim()) ||
+    new Set(data.map((m) => m.id)).size !== data.length
+  )
+    throw Error("Missing or duplicate OpenRouter model ID");
   const boards = {},
     get = consistentSource(query);
   for (const kind of kinds) {
@@ -153,11 +177,15 @@ export async function collect(old = {}, { load = read, query, report } = {}) {
       sources[kind].config,
       kind,
       data,
-      localBoard(old, kind),
+      cached?.[kind],
       undefined,
       undefined,
       get,
     );
+    if (!cached && b.historySource !== "full")
+      throw Error(
+        "Cannot rebuild damaged snapshot without full history for " + kind,
+      );
     boards[kind] = b;
     report?.(kind, b.date, b.previousDate, b.historySource, b.models.length);
   }

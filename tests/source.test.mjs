@@ -98,6 +98,26 @@ const quoteWith = (...overrides) =>
     },
   ]);
 
+test("route expiry is an explicit UTC calendar date, never a loose timestamp", () => {
+  const m = {
+    id: "lab/alpha-1.1+",
+    pricing: { prompt: "2e-6", completion: "4e-6" },
+  };
+  const check = (expiration_date) => reference(row, [{ ...m, expiration_date }]);
+  assert.deepEqual(check(null), reference(row, [m]));
+  assert.equal(check("2099-02-28").routerExpiry, "2099-02-28");
+  for (const value of [
+    "2020-01-01",
+    "2099-02-29",
+    "2099-03-01T00:00:00Z",
+    "2099-1-1",
+    "",
+    "invalid",
+    20500101,
+  ])
+    assert.deepEqual(check(value), {});
+});
+
 test("UTC windows use HHMM, allow touching endpoints and wrap past midnight", () => {
   const rate = quoteWith(
     { utc_start: 1500, utc_end: 100, prompt: "2e-6", completion: "4e-6" },
