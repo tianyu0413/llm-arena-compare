@@ -29,7 +29,8 @@ export async function verifyChartRotation({ browser, base, raw, save }) {
         await new Promise((done) => requestAnimationFrame(done));
       return figures.map((fig) => {
         const cells = [...fig.querySelectorAll("button[data-model]")];
-        const view = cells[0].parentElement.parentElement.getBoundingClientRect();
+        const view =
+          cells[0].parentElement.parentElement.getBoundingClientRect();
         const size = cells[0].getBoundingClientRect().width;
         const visible = cells.filter((c) => {
           const b = c.getBoundingClientRect();
@@ -69,6 +70,17 @@ export async function verifyChartRotation({ browser, base, raw, save }) {
   }
 
   try {
+    // Chromium reports observer re-entry on window, not always as a
+    // Playwright pageerror. Track it through both selection and rotation.
+    await page.exposeFunction("recordResizeFailure", (message) => {
+      errors.push(message);
+    });
+    await page.addInitScript(() => {
+      window.addEventListener("error", (event) => {
+        if (event.message?.includes("ResizeObserver"))
+          window.recordResizeFailure(event.message);
+      });
+    });
     await page.addInitScript(
       (ids) =>
         localStorage.setItem("llm-arena-compare:watch.v2", JSON.stringify(ids)),
@@ -77,6 +89,16 @@ export async function verifyChartRotation({ browser, base, raw, save }) {
     await page.goto(base);
     await more.waitFor();
     const { count } = await check(0);
+    // Going from dense columns to two models also changes the label height.
+    const boxes = page.locator("tr[data-id] input[type=checkbox]");
+    await boxes.nth(0).check();
+    await boxes.nth(1).check();
+    await page.waitForFunction(
+      () => document.querySelectorAll("figure [data-model]").length === 4,
+    );
+    await page.getByRole("button", { name: "已选 2，清除勾选" }).tap();
+    await more.waitFor();
+    await check(0);
     await more.tap();
     await check(count);
     await check(count, 320, 568);

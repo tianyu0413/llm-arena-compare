@@ -135,6 +135,7 @@ async function tabs() {
   await count(a, initial.length);
   await select(a, first);
   await select(a, second);
+  assert.equal(await b.locator("tr[data-id] input:checked").count(), 0);
   await btn(a, "移除所选").click();
   await remove();
   await count(a, initial.length - 1);
@@ -177,6 +178,11 @@ async function tabs() {
   await a.locator("dialog[open]").waitFor({ state: "hidden" });
   await select(a, second);
   await select(b, "全选");
+  assert.equal(await a.locator("tr[data-id] input:checked").count(), 1);
+  assert.equal(
+    await b.locator("tr[data-id] input:checked").count(),
+    initial.length - 1,
+  );
   await btn(b, "移除所选").click();
   await btn(b, "确认移除").click();
   await a.locator(".new-list").waitFor();
@@ -373,7 +379,7 @@ async function failures(raw) {
   await page.unroute(path);
   await btn(page, "重试").click();
   await offline.waitFor({ state: "hidden" });
-  assert.equal(await aged.count(), 1);
+  assert.ok(await aged.isVisible());
   await save(page, "online-stale");
   assert.deepEqual(await names(page), before);
   await context.close();

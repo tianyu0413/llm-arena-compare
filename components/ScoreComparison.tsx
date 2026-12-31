@@ -99,12 +99,23 @@ function useChartScroll(group: string, long: boolean) {
         node.scrollTo({ left: target, behavior: "instant" });
       inspect();
     };
-    const observer = new ResizeObserver(fit);
+    // A shorter comparison changes the label layout and therefore the
+    // viewport's height. Fit it before paint. On rotation, changing that
+    // height inside the resize callback can re-enter WebKit's observer.
+    fit();
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        fit();
+      });
+    });
     observer.observe(node);
-    if (node.firstElementChild) observer.observe(node.firstElementChild);
     node.addEventListener("scroll", inspect);
     return () => {
       observer.disconnect();
+      cancelAnimationFrame(frame);
       node.removeEventListener("scroll", inspect);
     };
   }, [group, long]);

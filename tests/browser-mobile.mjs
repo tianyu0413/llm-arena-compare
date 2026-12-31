@@ -230,6 +230,12 @@ async function verifyPrices(raw) {
     if (m.context)
       assert.ok(name.includes(Number(m.context).toLocaleString("en-US")));
   }
+  const unknown = sample.find((id) => catalog.get(id).priceInput == null);
+  assert.ok(unknown, "the price sample must include an unquoted model");
+  const missing = prices.locator(
+    'tr[data-id="' + unknown + '"] td[data-column="priceInput"]',
+  );
+  assert.match(await missing.ariaSnapshot(), /Unavailable/);
   await capture("prices-en-320");
   for (const column of ["priceInput", "priceOutput"]) {
     for (const dir of [1, -1]) {
