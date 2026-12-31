@@ -4617,7 +4617,21 @@
       "priceInput": "0.075",
       "priceOutput": "0.3",
       "context": "1048576",
-      "router": "minimax/minimax-m3.1-flash"
+      "router": "minimax/minimax-m3.1-flash",
+      "timeRates": [
+        {
+          "utcStart": "01:00",
+          "utcEnd": "15:00",
+          "priceInput": "0.15",
+          "priceOutput": "0.6"
+        },
+        {
+          "utcStart": "15:00",
+          "utcEnd": "01:00",
+          "priceInput": "0.075",
+          "priceOutput": "0.3"
+        }
+      ]
     },
     {
       "id": "alibaba/qwen4-35b-a3b",

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
+import { verifyOverview } from "./browser-overview.mjs";
 
 const base = process.env.BASE_URL || "http://127.0.0.1:3000";
 const folder = process.env.SHOTS;
@@ -44,7 +45,9 @@ try {
     if (folder)
       await page.screenshot({
         path: folder + "/" + name + ".png",
-        fullPage: true,
+        // Chromium can transiently resize to 1px to capture a full page.
+        // A native modal only exists inside the viewport.
+        fullPage: !(await page.locator("dialog[open]").count()),
         animations: "disabled",
       });
   }
@@ -119,6 +122,16 @@ try {
   }
   assert.doesNotMatch(await page.locator("main").innerText(), /置信区间/);
   await shot("desktop");
+  await verifyOverview({
+    page,
+    raw,
+    click,
+    shot,
+    dismiss,
+    saved,
+    check,
+    names,
+  });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.locator("html.dark").waitFor();
   await shot("dark");

@@ -1,9 +1,4 @@
-import {
-  ChevronDown,
-  ChevronRight,
-  Ellipsis,
-  ExternalLink,
-} from "lucide-react";
+import { ChevronDown, ChevronRight, Ellipsis } from "lucide-react";
 import { kinds } from "@/lib/arena";
 import { displayScore } from "@/lib/comparison";
 import {
@@ -17,6 +12,7 @@ import {
   type Pair,
 } from "@/lib/watch";
 import { Identity } from "./Identity";
+import { Pricing, price, rateLabel, RateLink } from "./Pricing";
 import styles from "./SoloProfile.module.css";
 
 type Props = {
@@ -30,15 +26,15 @@ type Props = {
 };
 
 const number = new Intl.NumberFormat("en-US");
-const price = (value: string | null) => (value === null ? "—" : "$" + value);
 
-function Pricing({ item, t }: Pick<Props, "item" | "t">) {
+function PricingSummary({ item, t }: Pick<Props, "item" | "t">) {
   if (!item.router)
     return (
       <span className={styles.unknown}>
         {t("暂无可核实的价格和上下文", "No verified prices or context length")}
       </span>
     );
+  const extraRates = rateLabel(item, t);
   const input = t("输入价", "Input");
   const output = t("输出价", "Output");
   return (
@@ -53,40 +49,21 @@ function Pricing({ item, t }: Pick<Props, "item" | "t">) {
           <dd>{price(item.priceOutput)}</dd>
         </div>
         <div>
-          <dt>{t("上下文", "Context")}</dt>
+          <dt>{t("上下文上限", "Context limit")}</dt>
           <dd>{item.context ? number.format(+item.context) : "—"}</dd>
         </div>
       </dl>
       <div className={styles.unit}>
         {t("基础价 · 美元 / 百万 Token", "Base USD / 1M tokens")}
-        <a
-          href={"https://openrouter.ai/" + item.router}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          OpenRouter <ExternalLink />
-        </a>
+        <RateLink router={item.router} short />
       </div>
-      {!!item.priceTiers?.length && (
+      {extraRates && (
         <details className={styles.tiers}>
           <summary>
-            {t("分档价格", "Price tiers")}
+            {extraRates}
             <ChevronDown />
           </summary>
-          {item.priceTiers.map((tier) => (
-            <div key={tier.minPromptTokens}>
-              <span>
-                {t("输入 ≥ ", "Prompt ≥ ")}
-                {number.format(tier.minPromptTokens)} {t("Token", "tokens")}
-              </span>
-              <span>
-                {input} {price(tier.priceInput)}
-              </span>
-              <span>
-                {output} {price(tier.priceOutput)}
-              </span>
-            </div>
-          ))}
+          <Pricing item={item} t={t} />
         </details>
       )}
     </div>
@@ -162,7 +139,7 @@ export function SoloProfile({
             </>
           }
         />
-        <Pricing item={item} t={t} />
+        <PricingSummary item={item} t={t} />
         {manage && (
           <button
             type="button"

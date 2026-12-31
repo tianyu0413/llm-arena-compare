@@ -1,5 +1,6 @@
 import sources from "../data/boards.json" with { type: "json" };
 import aliases from "../data/router-aliases.json" with { type: "json" };
+import { validTimeRates } from "../lib/arena.ts";
 
 export const dataset = "lmarena-ai/leaderboard-dataset";
 export const routerUrl = "https://openrouter.ai/api/v1/models";
@@ -160,13 +161,30 @@ function perMillion(raw) {
     : null;
 }
 
+// Only display simple conditions. An unfamiliar condition may further
+// restrict the price, so it must never become an unconditional quote.
+const priceKeys = new Set([
+  "prompt",
+  "completion",
+  "audio",
+  "input_audio_cache",
+  "input_cache_read",
+  "input_cache_write",
+  "input_cache_write_1h",
+]);
+function limitedTo(entry, ...conditions) {
+  return Object.keys(entry).every(
+    (key) => priceKeys.has(key) || conditions.includes(key),
+  );
+}
+
 function tiers(overrides) {
   if (!Array.isArray(overrides)) return [];
   const candidates = overrides.filter(
     (x) =>
       Number.isSafeInteger(x?.min_prompt_tokens) &&
       x.min_prompt_tokens > 0 &&
-      !Object.keys(x).some((k) => k.startsWith("utc_")),
+      limitedTo(x, "min_prompt_tokens"),
   );
   return candidates
     .flatMap((x) => {
@@ -183,6 +201,36 @@ function tiers(overrides) {
         : [];
     })
     .sort((a, b) => a.minPromptTokens - b.minPromptTokens);
+}
+
+// OpenRouter uses an HHMM number in UTC, not minutes or local clock time.
+function utcClock(value) {
+  if (!Number.isSafeInteger(value) || value < 0 || value > 2359) return null;
+  const digits = String(value).padStart(4, "0");
+  return digits.slice(0, 2) + ":" + digits.slice(2);
+}
+
+function dailyRates(overrides) {
+  if (!Array.isArray(overrides)) return [];
+  const rates = [];
+  for (const entry of overrides) {
+    if (!entry || !Object.keys(entry).some((k) => k.startsWith("utc_")))
+      continue;
+    // Weekdays, mixed conditions and overlapping windows require precedence
+    // logic. Omit the whole schedule instead of advertising a partial day.
+    if (!limitedTo(entry, "utc_start", "utc_end")) return [];
+    const utcStart = utcClock(entry.utc_start);
+    const utcEnd = utcClock(entry.utc_end);
+    if (!utcStart || !utcEnd) return [];
+    rates.push({
+      utcStart,
+      utcEnd,
+      priceInput: perMillion(entry.prompt),
+      priceOutput: perMillion(entry.completion),
+    });
+  }
+  rates.sort((a, b) => a.utcStart.localeCompare(b.utcStart));
+  return validTimeRates(rates) ? rates : [];
 }
 
 export function reference(row, models) {
@@ -215,6 +263,7 @@ export function reference(row, models) {
   )
     return {};
   const priceTiers = tiers(model.pricing?.overrides);
+  const timeRates = dailyRates(model.pricing?.overrides);
   return {
     router: id,
     priceInput: perMillion(model.pricing?.prompt),
@@ -224,6 +273,7 @@ export function reference(row, models) {
         ? String(model.context_length)
         : null,
     ...(priceTiers.length ? { priceTiers } : {}),
+    ...(timeRates.length ? { timeRates } : {}),
   };
 }
 

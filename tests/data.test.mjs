@@ -186,6 +186,66 @@ test("compact snapshot round trips all boards and distinguishes unknown from zer
   );
 });
 
+test("daily UTC rates survive packing, invalid or ambiguous schedules fail closed", async () => {
+  const src = makeSource();
+  src.load = async () => ({
+    data: [
+      {
+        ...quote,
+        pricing: {
+          ...quote.pricing,
+          overrides: [
+            { utc_start: 2130, utc_end: 100, prompt: "5e-6" },
+            { utc_start: 100, utc_end: 2130, completion: "3e-6" },
+          ],
+        },
+      },
+    ],
+  });
+  const snapshot = await collect({}, src);
+  const boards = decodeSnapshot(snapshot);
+  const morning = {
+    utcStart: "01:00",
+    utcEnd: "21:30",
+    priceInput: null,
+    priceOutput: "3",
+  };
+  const night = {
+    utcStart: "21:30",
+    utcEnd: "01:00",
+    priceInput: "5",
+    priceOutput: null,
+  };
+  for (const { models } of Object.values(boards)) {
+    assert.deepEqual(models[0].timeRates, [morning, night]);
+    assert.equal(models[0].priceInput, "2");
+    assert.equal(models[0].priceOutput, "4");
+    assert.equal(models[1].timeRates, undefined);
+  }
+  for (const malformed of [
+    null,
+    [],
+    [null],
+    [night, morning],
+    [morning, morning],
+    [{ ...morning, utcStart: "1:00" }],
+    [{ ...morning, utcStart: "12:60" }],
+    [{ ...morning, utcStart: "24:00" }],
+    [{ ...morning, utcEnd: morning.utcStart }],
+    [{ ...morning, priceOutput: null }],
+    [{ ...morning, priceInput: "0" }],
+    [{ ...morning, minPromptTokens: 300 }],
+    [morning, { ...night, utcStart: "21:29" }],
+    [morning, { ...night, utcEnd: "01:01" }],
+  ]) {
+    const bad = structuredClone(snapshot);
+    bad.catalog[0].timeRates = malformed;
+    assert.throws(() => decodeSnapshot(bad), /Invalid Arena snapshot/);
+  }
+  snapshot.catalog[1].timeRates = [night];
+  assert.throws(() => decodeSnapshot(snapshot), /Invalid Arena snapshot/);
+});
+
 test("same names on any board stay isolated and retain legacy singleton IDs", async () => {
   const duplicate = makeSource((page, config, p, category) => {
     if (
@@ -379,7 +439,10 @@ test("distinct Arena IDs sharing a standard route or canonical target all lose p
       canonical_slug: "lab/alpha",
       pricing: {
         ...quote.pricing,
-        overrides: [{ min_prompt_tokens: 100, prompt: "0.01" }],
+        overrides: [
+          { min_prompt_tokens: 100, prompt: "0.01" },
+          { utc_start: 700, utc_end: 900, completion: "0.02" },
+        ],
       },
     };
     sources.load = async () => ({
@@ -399,6 +462,7 @@ test("distinct Arena IDs sharing a standard route or canonical target all lose p
       assert.equal(m.priceInput, null);
       assert.equal(m.priceOutput, null);
       assert.equal(m.priceTiers, undefined);
+      assert.equal(m.timeRates, undefined);
       assert.equal(m.score, row.rating);
     }
     snapshot.catalog[0].router = "lab/alpha-1";

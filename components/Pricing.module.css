@@ -1,0 +1,49 @@
+.schedule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 5px clamp(8px, 1vw, 16px);
+  grid-column: 1/-1;
+}
+.entry {
+  display: contents;
+}
+.entry span:first-child {
+  overflow-wrap: normal;
+}
+.entry span + span {
+  white-space: nowrap;
+  text-align: right;
+}
+.schedule b,
+.schedule small {
+  grid-column: 1/-1;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 400;
+}
+.schedule b {
+  font-weight: 500;
+}
+.schedule[data-base="true"] {
+  min-width: min(100%, 350px);
+}
+.schedule[data-base="false"] {
+  border-top: 1px solid var(--line);
+  padding-block: 7px;
+}
+.schedule[data-base="false"] small {
+  font-size: inherit;
+}
+@media (max-width: 540px) {
+  .schedule[data-base="true"] {
+    font-size: 12px;
+  }
+  .schedule[data-base="true"] small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 374px) {
+  .schedule[data-base="true"] {
+    font-size: 11px;
+  }
+}

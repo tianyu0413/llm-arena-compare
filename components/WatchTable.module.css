@@ -173,9 +173,15 @@
   color: var(--muted);
 }
 .price {
+  gap: 4px;
   text-decoration: underline dotted var(--muted);
   text-underline-offset: 4px;
   padding-block: 5px;
+}
+.price svg {
+  width: 13px;
+  height: 13px;
+  color: var(--sub);
 }
 .price:hover {
   color: var(--accent);
@@ -214,6 +220,7 @@
 }
 .meta button:disabled {
   color: var(--sub);
+  opacity: 1;
 }
 .meta a:hover,
 .meta button:enabled:hover {
@@ -240,20 +247,6 @@
 }
 .metrics dd {
   margin: 0;
-}
-.tiers {
-  display: grid;
-  row-gap: 5px;
-}
-.tiers b {
-  color: var(--sub);
-  font-size: 12px;
-  font-weight: 500;
-}
-.tiers > span {
-  display: grid;
-  grid-template-columns: minmax(146px, 1.5fr) 1fr 1fr;
-  gap: 8px;
 }
 .short,
 .mobileSort,
@@ -475,25 +468,12 @@
   .sheet .expanded {
     padding: 14px 10px;
   }
-  .tiers > span {
-    grid-template-columns: 1fr 1fr;
-  }
-  .tiers > span > span:first-child {
-    grid-column: 1/-1;
-    color: var(--sub);
-  }
   .metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 9px 12px;
   }
   .detail {
     gap: 11px;
-  }
-  .tiers {
-    gap: 6px;
-  }
-  .tiers > span {
-    row-gap: 2px;
   }
 }
 @container metrics (max-width:354px) {

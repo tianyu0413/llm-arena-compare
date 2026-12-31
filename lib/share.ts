@@ -52,7 +52,7 @@ export function parseShared(
 }
 
 const attribution =
-  "Arena https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · selected categories and previous rank minus current rank · OpenRouter base rates https://openrouter.ai/api/v1/models";
+  "Arena https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · selected categories and previous rank minus current rank · OpenRouter base rates https://openrouter.ai/api/v1/models · provider, time and prompt length can affect prices";
 const en = (_: string, english: string) => english;
 
 function field(v: unknown, markdown: boolean) {
@@ -83,14 +83,15 @@ export function exportText(
         (s) => label(k) + " " + s,
       ),
     ),
-    "Input USD/M",
-    "Output USD/M",
-    "Context tokens",
+    "Base input USD/M",
+    "Base output USD/M",
+    "Route context tokens",
     ...(markdown
       ? []
       : [
           "ID",
           "OpenRouter",
+          "Conditional input / output USD/M",
           ...pair.flatMap((k) => [label(k) + " date", label(k) + " previous"]),
           "Source",
         ]),
@@ -115,6 +116,28 @@ export function exportText(
       : [
           m.id,
           m.router,
+          [
+            ...(m.priceTiers ?? []).map(
+              (r) =>
+                "Prompt > " +
+                r.minPromptTokens +
+                " tokens " +
+                (r.priceInput ?? "—") +
+                " / " +
+                (r.priceOutput ?? "—"),
+            ),
+            ...(m.timeRates ?? []).map(
+              (r) =>
+                "UTC [" +
+                r.utcStart +
+                ", " +
+                r.utcEnd +
+                ") " +
+                (r.priceInput ?? "—") +
+                " / " +
+                (r.priceOutput ?? "—"),
+            ),
+          ].join(" · ") || null,
           ...pair.flatMap((k) => [dates?.[k].date, dates?.[k].previousDate]),
           attribution,
         ]),

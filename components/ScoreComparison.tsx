@@ -119,10 +119,26 @@ function Chart({
     : 1;
   const active = highlight && ranked.some((m) => m.item.id === highlight);
   const winner = !top ? "" : modelLabel(top.item, t);
-  const labels = missing.map((m) => modelLabel(m, t)).join(t("、", ", "));
+  const missingLabel = (ambiguous: boolean) =>
+    ambiguous ? t("未匹配", "Unmatched") : t("未上榜", "Unranked");
+  const labels = [false, true]
+    .flatMap((ambiguous) => {
+      const group = missing.filter((m) => !!m.ambiguous === ambiguous);
+      return group.length
+        ? [
+            missingLabel(ambiguous) +
+              " · " +
+              group.map((m) => modelLabel(m, t)).join(t("、", ", ")),
+          ]
+        : [];
+    })
+    .join("　");
+  const noReference = missing.some((m) => m.ambiguous && m.id === baseline)
+    ? t("参照未匹配", "Reference unmatched")
+    : t("参照未上榜", "Reference unavailable");
   const rawReason =
     reference === undefined
-      ? t("参照模型未上榜，仅显示原分", "No reference score · raw scores")
+      ? noReference + t("，仅显示原分", " · raw scores")
       : t("仅有一项成绩，显示原分", "One result · raw score");
   return (
     <figure
@@ -180,8 +196,8 @@ function Chart({
             ) : tied ? (
               <span>
                 {t(
-                  tiedCount + " 个模型并列组内最高分",
-                  tiedCount + " tied for top score",
+                  "组内最高 · " + tiedCount + " 项显示同分",
+                  tiedCount + " share the top displayed score",
                 )}
               </span>
             ) : (
@@ -202,10 +218,8 @@ function Chart({
             {tied && <b>{top.score.toFixed(1)}</b>}
             {fallback && (
               <span className={styles.fallback}>
-                {t(
-                  "参照未上榜 · 与本组最高分比较",
-                  "Reference unavailable · gaps to the highest score here",
-                )}
+                {noReference +
+                  t(" · 与本组最高分比较", " · gaps to the highest score here")}
               </span>
             )}
           </div>
@@ -320,17 +334,14 @@ function Chart({
               <details className={styles.missing}>
                 <summary>
                   {t(
-                    "未上榜 · " + missing.length,
-                    "Unranked · " + missing.length,
+                    "暂无可比成绩 · " + missing.length,
+                    "No comparable score · " + missing.length,
                   )}
                 </summary>
                 {labels}
               </details>
             ) : (
-              <p className={styles.missing}>
-                {t("未上榜 · ", "Unranked · ")}
-                {labels}
-              </p>
+              <p className={styles.missing}>{labels}</p>
             ))}
         </>
       )}

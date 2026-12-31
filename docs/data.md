@@ -41,7 +41,9 @@ Arena 汇总用户成对比较的偏好。[数据卡](https://huggingface.co/dat
 - 用厂商和完整型号生成稳定 ID，只规范大小写及首尾空白。保留版本、日期、加号、推理档位和执行配置。若某榜有相同厂商与型号的多行，逐条隔离，其他榜相同名称的单行也不跨榜合并。本期涉及 Qwen3.8-27B 和 GPT-5.3-Codex (Codex Harness)，共 11 个单榜条目。冲突条目不配价、不计算变化，保留旧版同一发布日期的标识。无法确认身份延续时让旧项过期。
 - 名次变化为上期官方名次减本期官方名次，正数表示上升。只在同一配置、同一类别且双方均能唯一识别时计算。新入榜、歧义或缺少可靠历史均为 `null`，真实未变为 0。正式历史来自 `full`，不可用时可使用本地较旧有效快照，分别标为 `historySource: "full"` 和 `"snapshot"`，显示实际参照日期。
 - [OpenRouter 公开模型接口](https://openrouter.ai/api/v1/models) 与榜单同批抓取，`fetchedAt` 为整批完成时间。按厂商和型号匹配唯一标准路由。识别明确的厂商别名，保留所有型号限定，排除动态别名、过期路由、批处理与免费变体。仅取文本 `pricing.prompt`、`pricing.completion`，分别乘一百万，单位为美元 / 百万 Token。缺失、非正或异常单价记为未知。路由 `context_length` 是模型上下文上限，具体提供商可能更低。
-- 仅把明确给出 `min_prompt_tokens` 的有效阶梯作为长输入参考，日期或时段限定、同阈值冲突、图像、缓存等不混入文本基础价。实际费用还受路由、时段、缓存和附加服务影响。例如 MiniMax-M3.1-Flash 的时段价格不作为长输入价格。
+- [OpenRouter 官方 SDK 1.5.292](https://www.npmjs.com/package/@openrouter/sdk/v/1.5.292) 的 `esm/models/publicpricing.d.ts` 和 `pricingoverride.d.ts` 说明，顶层价格适用于默认条件。页面显示的是快照中的参考单价，实际费用还受提供商、时段、缓存和附加服务影响。
+- 长输入阶梯仅适用于输入总量严格超过 `min_prompt_tokens` 的请求。若有多档，取满足条件的最高阈值。例如 GPT-5.5 输入正好 272,000 Token 时仍按基础价，272,001 Token 起才适用下一档。只列出原始响应明确给出的阶梯或时段单价，未单列的价格在接口中保留为 `null`。
+- 每日分时价按 UTC 读取 `utc_start` 和 `utc_end`，均为 HHMM 整数，含起始时刻、不含结束时刻，允许跨午夜。快照保存为 `timeRates`，不推算实时费用。若时段非法、重叠、限定星期或附带其他条件，则省略整组分时信息。同阈值冲突、按单元位置计费的 `min_unit_index`、复合条件、图像和缓存等不作为独立长输入阶梯，也不改变基础价。
 
 ### 可核查的路由版本
 
@@ -52,7 +54,7 @@ Arena 汇总用户成对比较的偏好。[数据卡](https://huggingface.co/dat
 
 2026-12-31 复核时，524 个独立条目中有 77 个具备完整参考价和上下文，分别对应 77 条互异的标准路由及实际版本。其余条目缺报价并不代表免费。以下为同批核对的全部长输入阶梯，单位为美元 / 百万文本 Token，后续变化以实际快照为准。
 
-| 模型 | 基础输入 / 输出 | 输入达到 Token 数 | 阶梯输入 / 输出 |
+| 模型 | 基础输入 / 输出 | 输入超过的阈值（Token） | 阶梯输入 / 输出 |
 | --- | ---: | ---: | ---: |
 | Gemini 3.1 Pro Preview | 2 / 12 | 200,000 | 4 / 18 |
 | Grok 4.3 | 1.25 / 2.5 | 200,000 | 2.5 / 5 |
@@ -61,6 +63,8 @@ Arena 汇总用户成对比较的偏好。[数据卡](https://huggingface.co/dat
 | Qwen3.7-Plus | 0.32 / 1.28 | 256,000 | 0.96 / 3.84 |
 | GPT-5.4 | 2.5 / 15 | 272,000 | 5 / 22.5 |
 | GPT-5.5 | 5 / 30 | 272,000 | 10 / 45 |
+
+本期另有一条[可核实的分时价](https://openrouter.ai/api/v1/models/minimax/minimax-m3.1-flash-20261019/endpoints)。MiniMax-M3.1-Flash 的基础输入 / 输出为 0.075 / 0.30。UTC 01:00 至 15:00 为 0.15 / 0.60，15:00 至次日 01:00 为 0.075 / 0.30。该标准路由的其他提供商可能有不同费率。
 
 ## 手动更新与故障回退
 
@@ -77,5 +81,7 @@ Arena publishes the [leaderboard dataset](https://huggingface.co/datasets/lmaren
 General text and coding prompts are the defaults. Math, Chinese, hard prompts, vision and WebDev are optional. Hard prompts cover multiple abilities. WebDev measures web development specifically. Agent IPS and index scores use different methods. The public data card did not establish what the factuality labels measure.
 
 The table above records the 2026-12-31 audit. Each change equals the previous official rank minus the current rank. A dated local fallback is identified separately. Missing or ambiguous data remains unknown. [OpenRouter](https://openrouter.ai/api/v1/models) supplies reference USD per million text tokens, explicit long-input tiers and route context limits. Provider limits and actual billing may vary. The [reviewed routing table](../data/router-aliases.json) preserves dated releases and checks canonical versions. If multiple Arena identities would share a route or a canonical target, all matching quotes are withheld.
+
+Base rates reflect default conditions at snapshot time. Long-input tiers apply strictly above the published threshold. Daily UTC windows include the start and exclude the end, and may cross midnight. We omit overlapping, weekday-specific or compound schedules and per-unit overrides. The site does not compute a live bill.
 
 Run `npm run snapshot` and `npm test` manually before rebuilding. The updater checks a single dataset revision, pagination, dates, metrics and the decoded payload before atomically replacing the bundled file. No remote writes or scheduled updates are enabled.

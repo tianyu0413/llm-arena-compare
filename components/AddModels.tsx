@@ -167,10 +167,7 @@ export function AddModels({
         <span>
           {order === "context"
             ? t("上下文 · Token", "Context · tokens")
-            : t(
-                "输入 / 输出 · 美元每百万 Token",
-                "Input / output · USD per 1M",
-              )}
+            : t("输入 / 输出基础价 · 美元每百万", "Base in / out · USD per 1M")}
         </span>
       </div>
       <div className="results" ref={list}>

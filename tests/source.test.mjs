@@ -89,6 +89,83 @@ test("exact provider, version, plus sign and tier required for standard pricing"
     null,
   );
 });
+
+const quoteWith = (...overrides) =>
+  reference(row, [
+    {
+      id: "lab/alpha-1.1+",
+      pricing: { prompt: "2e-6", completion: "4e-6", overrides },
+    },
+  ]);
+
+test("UTC windows use HHMM, allow touching endpoints and wrap past midnight", () => {
+  const rate = quoteWith(
+    { utc_start: 1500, utc_end: 100, prompt: "2e-6", completion: "4e-6" },
+    { utc_start: 100, utc_end: 1500, prompt: "3e-6", completion: "5e-6" },
+  );
+  assert.equal(rate.priceInput, "2");
+  assert.equal(rate.priceOutput, "4");
+  assert.equal(rate.priceTiers, undefined);
+  assert.deepEqual(rate.timeRates, [
+    { utcStart: "01:00", utcEnd: "15:00", priceInput: "3", priceOutput: "5" },
+    { utcStart: "15:00", utcEnd: "01:00", priceInput: "2", priceOutput: "4" },
+  ]);
+  const minutes = quoteWith(
+    { utc_start: 0, utc_end: 5, completion: "7e-6" },
+    { utc_start: 5, utc_end: 1030, prompt: "1e-6", input_cache_read: "2e-8" },
+    { utc_start: 2359, utc_end: 0, prompt: "1e-6" },
+  );
+  assert.deepEqual(minutes.timeRates, [
+    { utcStart: "00:00", utcEnd: "00:05", priceInput: null, priceOutput: "7" },
+    { utcStart: "00:05", utcEnd: "10:30", priceInput: "1", priceOutput: null },
+    { utcStart: "23:59", utcEnd: "00:00", priceInput: "1", priceOutput: null },
+  ]);
+});
+
+test("invalid, overlapping or compound daily windows never change base prices", () => {
+  const daytime = { utc_start: 100, utc_end: 1500, completion: "9e-6" };
+  const night = { utc_start: 1500, utc_end: 100, prompt: "8e-6" };
+  for (const bad of [
+    { utc_start: 1460 },
+    { utc_start: -1 },
+    { utc_start: "15:00" },
+    { utc_end: 2400 },
+    { utc_end: 0.5 },
+    { utc_end: undefined },
+    { utc_end: 1500 },
+    { utc_end: 101 },
+    { utc_start: 1459 },
+    { utc_start: 100, utc_end: 1400 },
+    { utc_days: ["monday"] },
+    { min_prompt_tokens: 100 },
+    { min_unit_index: 500 },
+    { future_condition: true },
+    { prompt: "-1", input_cache_read: "0.1" },
+  ]) {
+    assert.deepEqual(quoteWith(daytime, { ...night, ...bad }), quoteWith());
+  }
+  assert.deepEqual(
+    quoteWith({ utc_days: ["sunday"], prompt: "0.25" }),
+    quoteWith(),
+  );
+});
+
+test("keep the exclusive prompt threshold unchanged and ignore per-unit rules", () => {
+  const rate = quoteWith(
+    { min_prompt_tokens: 272000, prompt: "1e-5", completion: "4.5e-5" },
+    { min_prompt_tokens: 500, min_unit_index: 100, prompt: "0.1" },
+    { min_prompt_tokens: 800, utc_days: ["friday"], prompt: "0.1" },
+    { min_prompt_tokens: 600, unknown_flag: true, prompt: "0.1" },
+    { min_unit_index: 5000, prompt: "0.3" },
+  );
+  assert.equal(rate.timeRates, undefined);
+  assert.deepEqual(rate.priceTiers, [
+    { minPromptTokens: 272000, priceInput: "10", priceOutput: "45" },
+  ]);
+  assert.equal(rate.priceInput, "2");
+  assert.equal(rate.priceOutput, "4");
+});
+
 test("failed history uses older valid snapshot, broken latest cannot replace it", async () => {
   const old = {
     date: "2025-01-01",

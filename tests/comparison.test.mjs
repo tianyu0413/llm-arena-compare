@@ -55,6 +55,20 @@ test("score precision agrees with what is visible, including apparent ties", () 
   assert.equal(difference(1400.01, 1399.96), "0");
   assert.equal(difference(1400.049, 1400.051), "−0.1");
   assert.equal(displayScore(1422.55), 1422.6);
+  const close = comparison(
+    [
+      { id: "a", text: { rank: 21, score: 1399.96 } },
+      { id: "b", text: { rank: 20, score: 1400.01 } },
+    ],
+    "text",
+  );
+  assert.deepEqual(
+    close.ranked.map(({ rank, score }) => [rank, score]),
+    [
+      [20, 1400],
+      [21, 1400],
+    ],
+  );
 });
 
 test("an absent or invalid reference never silently substitutes another model", () => {

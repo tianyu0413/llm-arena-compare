@@ -243,3 +243,32 @@ test("sample lists require coverage and cannot replace personal or legacy watchl
     assert.deepEqual(startExample(saved, dev.ids, dev.pair), saved);
   }
 });
+
+test("CSV distinguishes base rates, strict thresholds and overnight UTC overrides", () => {
+  const csv = exportText(
+    [
+      {
+        ...all.get(a),
+        priceTiers: [
+          { minPromptTokens: 100, priceInput: "1", priceOutput: "2" },
+        ],
+      },
+      {
+        ...all.get(b),
+        timeRates: [
+          {
+            utcStart: "15:00",
+            utcEnd: "01:00",
+            priceInput: "0.075",
+            priceOutput: "0.3",
+          },
+        ],
+      },
+    ],
+    false,
+  );
+  assert.match(csv, /Base input USD/);
+  assert.match(csv, /Route context tokens/);
+  assert.ok(csv.includes("Prompt > 100 tokens 1 / 2"));
+  assert.ok(csv.includes("UTC [15:00, 01:00) 0.075 / 0.3"));
+});

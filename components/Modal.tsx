@@ -23,10 +23,16 @@ export function Modal({
   useEffect(() => {
     const dialog = ref.current!;
     const opener = document.activeElement;
+    const root = document.documentElement;
+    root.classList.toggle(
+      "reserve-scrollbar",
+      window.innerWidth > root.clientWidth,
+    );
     dialog.showModal();
     dialog.querySelector<HTMLInputElement>("input[type=search]")?.focus();
     return () => {
       dialog.close();
+      root.classList.remove("reserve-scrollbar");
       if (opener instanceof HTMLElement && opener.isConnected)
         opener.focus({ preventScroll: true });
     };

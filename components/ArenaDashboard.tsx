@@ -7,6 +7,7 @@ import {
   Check,
   ChevronDown,
   Clock3,
+  TableProperties,
   X,
   Columns3,
   Link2,
@@ -42,6 +43,7 @@ import { Header, Themes, Reference, SelectionBar } from "./Controls";
 import { Modal } from "./Modal";
 import { SamplePicker, EmptyWatchlist } from "./Starters";
 import { SoloProfile } from "./SoloProfile";
+import { Overview } from "./Overview";
 import { ScoreComparison } from "./ScoreComparison";
 import {
   BoardPanel,
@@ -55,6 +57,7 @@ import { useSettings, useSnapshot } from "./useWorkspace";
 type Panel =
   | "add"
   | "columns"
+  | "overview"
   | "theme"
   | "source"
   | "examples"
@@ -369,6 +372,16 @@ function Workspace({
               <X />
             </button>
           )}
+          {chartItems.length > 1 && (
+            <button
+              className="plain overview"
+              onClick={() => open("overview")}
+              aria-haspopup="dialog"
+            >
+              <TableProperties />
+              {t("七榜对比", "All boards")}
+            </button>
+          )}
           {(shared || !!ids.length) && (
             <div className={shared ? "tools shared-tools" : "tools"}>
               {shared ? (
@@ -624,6 +637,14 @@ function Workspace({
           {...dialog}
           theme={s.theme}
           change={(theme) => patch({ theme })}
+        />
+      )}
+      {panel === "overview" && (
+        <Overview
+          {...dialog}
+          boards={boards}
+          colors={colors}
+          items={chartItems}
         />
       )}
       {panel === "source" && <SourcePanel {...dialog} boards={boards} />}

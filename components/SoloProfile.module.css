@@ -93,15 +93,6 @@
 .tiers::details-content {
   grid-column: 1/-1;
 }
-.tiers > div {
-  grid-column: 1/-1;
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px 11px;
-  border-top: 1px solid var(--line);
-  padding-block: 7px;
-}
 .records {
   width: 100%;
   border-collapse: collapse;

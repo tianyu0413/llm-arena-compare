@@ -8,6 +8,7 @@ export type Item = Pick<
   | "priceInput"
   | "priceOutput"
   | "priceTiers"
+  | "timeRates"
   | "context"
   | "router"
   | "ambiguous"
@@ -140,6 +141,7 @@ export function catalog(boards: Boards) {
           priceInput,
           priceOutput,
           priceTiers,
+          timeRates,
           context,
           router,
         } = m;
@@ -151,6 +153,7 @@ export function catalog(boards: Boards) {
           priceInput,
           priceOutput,
           priceTiers,
+          timeRates,
           context,
           router,
         };

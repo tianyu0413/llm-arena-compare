@@ -13,6 +13,7 @@ function clearQuote(model) {
   model.priceInput = model.priceOutput = model.context = null;
   delete model.router;
   delete model.priceTiers;
+  delete model.timeRates;
 }
 
 // Distinct Arena models may converge after spaces become hyphens or when a

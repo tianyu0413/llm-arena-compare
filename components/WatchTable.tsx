@@ -4,8 +4,8 @@ import {
   ArrowUp,
   ArrowUpDown,
   ChevronDown,
+  Clock3,
   Ellipsis,
-  ExternalLink,
   Pin,
 } from "lucide-react";
 import {
@@ -23,6 +23,7 @@ import {
 } from "@/lib/watch";
 import { displayScore } from "@/lib/comparison";
 import { Identity } from "./Identity";
+import { Pricing, price, rateLabel, RateLink } from "./Pricing";
 import styles from "./WatchTable.module.css";
 
 type Props = {
@@ -54,7 +55,6 @@ const compactNumber = new Intl.NumberFormat("en-US", {
 const numeric = new Intl.NumberFormat("en-US");
 const toggle = (ids: string[], id: string) =>
   ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
-const price = (n: string | null) => (n === null ? "—" : "$" + n);
 const pairColumn: Partial<Record<Column, Column>> = {
   tr: "ts",
   ts: "tr",
@@ -87,7 +87,12 @@ type MetricProps = Pick<Props, "t" | "pair" | "boards"> & {
 
 function Metric({ m, c, t, pair, boards, exact }: MetricProps) {
   const n = value(m, c, pair);
-  if (n == null) return <span className={styles.missing}>—</span>;
+  if (n == null)
+    return (
+      <span className={styles.missing}>
+        {m.ambiguous && pairColumn[c] ? t("未匹配", "No match") : "—"}
+      </span>
+    );
   if (c === "tr" || c === "wr") {
     const k = pair[c === "tr" ? 0 : 1];
     const d = m[k]?.change;
@@ -124,7 +129,7 @@ function Metric({ m, c, t, pair, boards, exact }: MetricProps) {
       </span>
     );
   if (c === "priceInput" || c === "priceOutput")
-    return <span title={m.router}>{price(m[c])}</span>;
+    return <span title={rateLabel(m, t) ?? m.router}>{price(m[c])}</span>;
   return numeric.format(n);
 }
 
@@ -148,22 +153,17 @@ function Details({
   narrow,
 }: DetailProps) {
   const names = labels(t, pair);
+  const hasRates = !!rateLabel(m, t);
   const details = columns.filter(
-    (c) => !m.priceTiers?.length || (c !== "priceInput" && c !== "priceOutput"),
+    (c) => !hasRates || (c !== "priceInput" && c !== "priceOutput"),
   );
   return (
     <div className={styles.detail}>
       <div className={styles.meta}>
         <b>{brands[m.organization]?.[0] ?? m.organization}</b>
-        {m.router && (
-          <a
-            href={"https://openrouter.ai/" + m.router}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {m.router}
-            <ExternalLink />
-          </a>
+        {m.router && <RateLink router={m.router} />}
+        {m.ambiguous && (
+          <span>{t("同名，按榜单独立列出", "Same name · kept separate")}</span>
         )}
         {comparable && (
           <button
@@ -188,47 +188,16 @@ function Details({
               (narrow.has(c) || narrow.has(pairColumn[c] ?? c))
             }
           >
-            <dt>{names[c]}</dt>
+            <dt>
+              {c === "context" ? t("上下文上限", "Context limit") : names[c]}
+            </dt>
             <dd>
               <Metric {...{ m, c, t, pair, boards }} exact />
             </dd>
           </div>
         ))}
       </dl>
-      {!!m.priceTiers?.length && (
-        <div className={styles.tiers}>
-          <b>
-            {t(
-              "分档价格 · 美元 / 百万 Token",
-              "Tiered pricing · USD per million tokens",
-            )}
-          </b>
-          {[
-            {
-              minPromptTokens: 0,
-              priceInput: m.priceInput,
-              priceOutput: m.priceOutput,
-            },
-            ...m.priceTiers,
-          ].map((tier) => (
-            <span key={tier.minPromptTokens}>
-              <span>
-                {tier.minPromptTokens
-                  ? t("输入 ≥ ", "Prompt ≥ ") +
-                    numeric.format(tier.minPromptTokens) +
-                    t(" Token", " tokens")
-                  : t("基础价格", "Base price")}
-              </span>
-              <span>
-                {names.priceInput} {price(tier.priceInput)}
-              </span>
-              <span>
-                {names.priceOutput} {price(tier.priceOutput)}
-              </span>
-            </span>
-          ))}
-        </div>
-      )}
+      <Pricing item={m} t={t} withBase />
     </div>
   );
 }
@@ -389,6 +358,7 @@ export function WatchTable({
                 (!focused || status) &&
                 group.length > 1 &&
                 pair.some((k) => m[k]);
+              const rateInfo = rateLabel(m, t);
               const toggleRow = () => setExpanded(toggle(expanded, m.id));
               const shared = { boards, pair, t, m };
               return (
@@ -444,7 +414,7 @@ export function WatchTable({
                       const second = pairColumn[c];
                       const tiered =
                         (c === "priceInput" || c === "priceOutput") &&
-                        !!m.priceTiers?.length;
+                        !!rateInfo;
                       const metric = <Metric {...shared} c={c} />;
                       return (
                         <td
@@ -459,9 +429,13 @@ export function WatchTable({
                               className={styles.price}
                               onClick={toggleRow}
                               aria-expanded={open}
-                              title={t("查看分档价格", "Show tiered pricing")}
+                              title={rateInfo ?? undefined}
                             >
+                              {!!m.timeRates?.length && (
+                                <Clock3 aria-hidden="true" />
+                              )}
                               {metric}
+                              <span className="sr-only">{rateInfo}</span>
                             </button>
                           ) : (
                             metric

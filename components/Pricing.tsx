@@ -1,0 +1,95 @@
+import { ExternalLink } from "lucide-react";
+import type { Item, Lang } from "@/lib/watch";
+import styles from "./Pricing.module.css";
+
+const number = new Intl.NumberFormat("en-US");
+
+export const price = (value: string | null) =>
+  value === null ? "—" : "$" + value;
+
+export function RateLink({
+  router,
+  short,
+}: {
+  router: string;
+  short?: boolean;
+}) {
+  return (
+    <a
+      href={"https://openrouter.ai/" + router}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={router}
+    >
+      {short ? "OpenRouter" : router} <ExternalLink />
+    </a>
+  );
+}
+
+export function rateLabel(item: Item, t: Lang) {
+  if (item.timeRates?.length)
+    return item.priceTiers?.length
+      ? t("分档及时段", "Rates")
+      : t("分时价格", "Time rates");
+  return item.priceTiers?.length ? t("分档价格", "Price tiers") : null;
+}
+
+type Props = { item: Item; t: Lang; withBase?: boolean };
+
+// The profile already prints base prices in its header. The expanded watch
+// row needs them here because price columns can be hidden.
+export function Pricing({ item, t, withBase = false }: Props) {
+  const label = rateLabel(item, t);
+  if (!label) return null;
+  const rows = [
+    ...(withBase ? [{ title: t("基础价格", "Base price"), rate: item }] : []),
+    ...(item.priceTiers ?? []).map((rate) => ({
+      title:
+        t("输入 > ", "Prompt > ") +
+        number.format(rate.minPromptTokens) +
+        t(" Token", " tokens"),
+      rate,
+    })),
+    ...(item.timeRates ?? []).map((rate) => ({
+      title:
+        rate.utcStart +
+        "–" +
+        (rate.utcEnd < rate.utcStart ? t("次日 ", "next day ") : "") +
+        rate.utcEnd,
+      rate,
+    })),
+  ];
+  return (
+    <div
+      className={styles.schedule}
+      data-rates={item.timeRates?.length ? "time" : "tier"}
+      data-base={withBase}
+    >
+      {withBase && (
+        <b>
+          {label}
+          {t(" · 美元 / 百万 Token", " · USD per 1M tokens")}
+        </b>
+      )}
+      {rows.map(({ title, rate }) => (
+        <div key={title} className={styles.entry}>
+          <span>{title}</span>
+          <span>
+            {t("输入价", "Input")} {price(rate.priceInput)}
+          </span>
+          <span>
+            {t("输出价", "Output")} {price(rate.priceOutput)}
+          </span>
+        </div>
+      ))}
+      {!!item.timeRates?.length && (
+        <small>
+          {t(
+            "每日 UTC 时段，含开始时刻，不含结束时刻。",
+            "Daily UTC · start included, end excluded.",
+          )}
+        </small>
+      )}
+    </div>
+  );
+}

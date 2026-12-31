@@ -3,22 +3,31 @@ import sources from "../data/boards.json" with { type: "json" };
 export type Kind = keyof typeof sources;
 export const kinds = Object.keys(sources) as Kind[];
 
-export type PriceTier = {
-  minPromptTokens: number;
+type TokenPrices = {
   priceInput: string | null;
   priceOutput: string | null;
 };
 
-type Identity = {
+export type PriceTier = TokenPrices & {
+  /** OpenRouter applies this tier strictly above the threshold. */
+  minPromptTokens: number;
+};
+
+export type TimeRate = TokenPrices & {
+  /** Daily UTC [start, end) in HH:MM. A smaller end wraps past midnight. */
+  utcStart: string;
+  utcEnd: string;
+};
+
+type Identity = TokenPrices & {
   id: string;
   name: string;
   organization: string;
   license: string;
-  priceInput: string | null;
-  priceOutput: string | null;
   context: string | null;
   router?: string;
   priceTiers?: PriceTier[];
+  timeRates?: TimeRate[];
   ambiguous?: boolean;
 };
 
@@ -69,6 +78,46 @@ function price(value: unknown) {
   );
 }
 
+function clock(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)
+  );
+}
+
+function pricedRule(rule: unknown, ...conditions: string[]) {
+  return (
+    record(rule) &&
+    Object.keys(rule).every(
+      (k) => k === "priceInput" || k === "priceOutput" || conditions.includes(k),
+    ) &&
+    price(rule.priceInput) &&
+    price(rule.priceOutput) &&
+    Boolean(rule.priceInput || rule.priceOutput)
+  );
+}
+
+// The producer and the cache decoder both reject an overlapping schedule.
+// Adjacent windows may share an endpoint. At most the last can wrap.
+export function validTimeRates(rates: unknown): rates is TimeRate[] {
+  if (!Array.isArray(rates) || !rates.length) return false;
+  let previousEnd = "00:00";
+  for (const [i, rate] of rates.entries()) {
+    if (
+      !pricedRule(rate, "utcStart", "utcEnd") ||
+      !clock(rate.utcStart) ||
+      !clock(rate.utcEnd) ||
+      rate.utcStart < previousEnd ||
+      rate.utcStart === rate.utcEnd
+    )
+      return false;
+    if (rate.utcEnd < rate.utcStart)
+      return i === rates.length - 1 && rate.utcEnd <= rates[0].utcStart;
+    previousEnd = rate.utcEnd;
+  }
+  return true;
+}
+
 function identity(m: unknown): Identity {
   check(
     record(m) &&
@@ -90,24 +139,26 @@ function identity(m: unknown): Identity {
           /^[\w.-]+\/[\w.+-]+$/.test(m.router))) &&
       (m.ambiguous === undefined || (m.ambiguous === true && !m.router)) &&
       (m.router ||
-        (!m.priceInput && !m.priceOutput && !m.context && !m.priceTiers)),
+        (!m.priceInput &&
+          !m.priceOutput &&
+          !m.context &&
+          !m.priceTiers &&
+          !m.timeRates)),
   );
   const prefix = [m.organization, m.name]
     .map((s) => encodeURIComponent(s.trim().toLowerCase()))
     .join("/");
   check(m.id === prefix || (m.ambiguous && m.id.startsWith(prefix + "/")));
+  if (m.timeRates !== undefined) check(validTimeRates(m.timeRates));
   if (m.priceTiers !== undefined) {
-    check(Array.isArray(m.priceTiers));
+    check(Array.isArray(m.priceTiers) && m.priceTiers.length);
     let last = 0;
     for (const tier of m.priceTiers) {
       check(
-        record(tier) &&
+        pricedRule(tier, "minPromptTokens") &&
           typeof tier.minPromptTokens === "number" &&
           Number.isSafeInteger(tier.minPromptTokens) &&
-          tier.minPromptTokens > last &&
-          price(tier.priceInput) &&
-          price(tier.priceOutput) &&
-          (tier.priceInput || tier.priceOutput),
+          tier.minPromptTokens > last,
       );
       last = tier.minPromptTokens;
     }

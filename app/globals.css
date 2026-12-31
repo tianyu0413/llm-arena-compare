@@ -746,3 +746,66 @@ html:has(.with-selection) {
     scroll-behavior: auto !important;
   }
 }
+
+.toolbar .overview {
+  margin-left: auto;
+  color: var(--accent);
+}
+.toolbar .overview + .tools {
+  margin-left: -14px;
+}
+@media (max-width: 1100px) {
+  .toolbar .overview + .tools {
+    margin-left: -7px;
+  }
+}
+@media (max-width: 780px) {
+  .toolbar .overview {
+    order: 2;
+    gap: 5px;
+    font-size: 12px;
+    min-height: 28px;
+    padding: 0 1px 0 5px;
+  }
+  .toolbar .overview + .tools {
+    margin-left: auto;
+  }
+  .toolbar .reference:has(~ .overview) {
+    flex-basis: calc(100% - 104px);
+    max-width: calc(100% - 104px);
+  }
+  .toolbar .focus-label {
+    order: 1;
+    margin-left: auto;
+  }
+  .toolbar:has(.focus-label) .overview {
+    order: 0;
+    margin-left: auto;
+  }
+  .toolbar:has(.focus-label) .overview + .tools {
+    margin-left: 4px;
+  }
+}
+@media (max-width: 365px) {
+  .toolbar:has(.focus-label) .overview svg {
+    display: none;
+  }
+}
+
+@media (max-width: 780px) {
+  .toolbar:has(.focus-label) .reference:has(~ .overview) {
+    flex-basis: calc(100% - 125px);
+    max-width: calc(100% - 125px);
+  }
+}
+@media (max-width: 365px) {
+  .bulk {
+    gap: 0;
+  }
+  .bulk button {
+    padding-inline: 6px;
+  }
+  .bulk:lang(en) button.primary svg {
+    display: none;
+  }
+}

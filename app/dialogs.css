@@ -1,5 +1,7 @@
 html:has(dialog[open]) {
   overflow: hidden;
+}
+html.reserve-scrollbar:has(dialog[open]) {
   scrollbar-gutter: stable;
 }
 dialog {
