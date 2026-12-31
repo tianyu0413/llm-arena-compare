@@ -452,11 +452,9 @@ export function WatchTable({
                 );
               })}
               {manage && (
-                <th
-                  scope="col"
-                  className={styles.actions}
-                  aria-label={t("管理", "Manage")}
-                />
+                <th scope="col" className={styles.actions}>
+                  <span className="sr-only">{t("管理", "Manage")}</span>
+                </th>
               )}
             </tr>
           </thead>

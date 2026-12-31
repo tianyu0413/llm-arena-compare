@@ -11,9 +11,17 @@ export type Snapshot = {
 const endpoint = "/api/arena";
 const cacheName = "llm-arena-compare-v1";
 
-function decode(raw: unknown): Snapshot {
-  const boards = decodeSnapshot(raw);
-  return { boards, all: catalog(boards) };
+const dayMs = 86_400_000;
+type DatedSnapshot = Snapshot & { raw: unknown; day: number };
+
+function decode(raw: unknown, now = Date.now()): DatedSnapshot {
+  const boards = decodeSnapshot(raw, now);
+  return { raw, day: Math.floor(now / dayMs), boards, all: catalog(boards) };
+}
+
+function asOf(last: DatedSnapshot, now: number) {
+  if (last.day === Math.floor(now / dayMs)) return last;
+  return { ...decode(last.raw, now), fallback: last.fallback };
 }
 
 async function readCache() {
@@ -34,7 +42,7 @@ async function cacheValid(raw: unknown) {
   }
 }
 
-async function load(signal: AbortSignal): Promise<Snapshot> {
+async function load(signal: AbortSignal): Promise<DatedSnapshot> {
   try {
     const r = await fetch(endpoint, { signal });
     if (!r.ok) throw Error("Snapshot unavailable");
@@ -42,7 +50,7 @@ async function load(signal: AbortSignal): Promise<Snapshot> {
     const next = decode(raw);
     // Compare *after* downloading. Another tab may have accepted a newer
     // response in the meantime. Keep the check and write together if possible.
-    async function accept(): Promise<Snapshot> {
+    async function accept(): Promise<DatedSnapshot> {
       const last = await readCache();
       if (last && regresses(next.boards, last.boards))
         return { ...last, fallback: "older" };
@@ -64,17 +72,36 @@ async function load(signal: AbortSignal): Promise<Snapshot> {
 }
 
 export function useSnapshot() {
-  const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [snapshot, setSnapshot] = useState<DatedSnapshot>();
   const [error, setError] = useState(false);
   const [attempt, retry] = useState(0);
   const [pending, setPending] = useState(true);
+  // Dates and route expirations in the feed are UTC days. A sleeping
+  // tab can miss midnight. Re-evaluate locally on resume without fetching,
+  // replacing the watchlist, or discarding the last-good fallback signal.
+  useEffect(() => {
+    let timer = window.setTimeout(checkDay, dayMs - (Date.now() % dayMs));
+    function checkDay() {
+      window.clearTimeout(timer);
+      const now = Date.now();
+      setSnapshot((last) => last && asOf(last, now));
+      timer = window.setTimeout(checkDay, dayMs - (now % dayMs));
+    }
+    window.addEventListener("pageshow", checkDay);
+    document.addEventListener("visibilitychange", checkDay);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pageshow", checkDay);
+      document.removeEventListener("visibilitychange", checkDay);
+    };
+  }, []);
   useEffect(() => {
     let disposed = false;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     load(controller.signal)
       .then((next) => {
-        if (!disposed) setSnapshot(next);
+        if (!disposed) setSnapshot(asOf(next, Date.now()));
       })
       .catch(() => {
         if (!disposed) setError(true);

@@ -17,7 +17,20 @@ const fold = (s: string) =>
     .normalize("NFKC")
     .toLowerCase()
     .replace(/[‐‑‒–—−]/g, "-");
-const compact = (s: string) => fold(s).replace(/[\s_,.()/-]/g, "");
+const compact = (s: string) => fold(s).replace(/[\s_,()/-]/g, "");
+const numbers = (s: string): string[] => s.match(/\d+(?:\.\d+)*/g) ?? [];
+// A major version can find its family, but "5" never matches "4.5",
+// "3.1" never matches "31B", and "4.2" never means "4.20".
+const matchesNumber = (part: string, number: string) =>
+  number === part || (!part.includes(".") && number.startsWith(part + "."));
+
+// Only a complete name or route can identify an edition. Search aliases
+// merely narrow the list. Duplicate Arena entries still need a choice.
+export function nameMatches(m: Pick<Item, "name" | "router">, query: string) {
+  const q = fold(query.trim());
+  return q === fold(m.name) || (!!m.router && q === fold(m.router));
+}
+
 export function indexCatalog(all: Catalog) {
   return Array.from(all.values(), (m) => {
     const brand = brands[m.organization],
@@ -29,7 +42,13 @@ export function indexCatalog(all: Catalog) {
       brand?.[0],
       ...(brand?.[2].split(/\s+/) ?? []),
     ].flatMap((v) => (v ? [compact(v)] : []));
-    return { m, full, terms };
+    return {
+      m,
+      full,
+      terms,
+      route: m.router && fold(m.router),
+      digits: numbers(full + " " + m.organization),
+    };
   });
 }
 
@@ -46,6 +65,7 @@ export function discover(
 ) {
   const q = fold(query.trim());
   const key = compact(q);
+  const digits = numbers(q);
   const tokens = q
     .replace(
       /([\u3400-\u9FFF])([a-z0-9])|([a-z0-9])([\u3400-\u9FFF])/g,
@@ -53,24 +73,61 @@ export function discover(
     )
     .split(/\s+/)
     .map(compact)
-    .filter(Boolean);
-  const explicitHigh = /(?:^|[ (,\-])high(?:$|[ ),])/.test(q);
-  const thinking = tokens.includes("thinking") && !tokens.includes("non");
+    .filter(Boolean)
+    .map((text) => ({
+      text,
+      // Allow e.g. Claude4.8, Kimi2.6 or ChatGPT-5.5. Require a real
+      // family/alias and the model's first number, never a date or tier.
+      joined: text.match(/^([a-z]{3,})(\d+(?:\.\d+)*)([a-z]*)$/),
+    }));
+  const explicitHigh = /\bhigh\b/.test(q);
+  const positive = /\b(thinking|reasoning)\b/.test(q) && !/\bnon[ -]/.test(q);
   const matches = [];
-  for (const { m, terms, full } of index) {
+  for (const { m, terms, full, route, digits: available } of index) {
     if (both && !pair.every((k) => m[k])) continue;
     if (priced && (m.priceInput == null || m.priceOutput == null)) continue;
-    if (explicitHigh && !/\bhigh\b/.test(full)) continue;
-    if (thinking && /\bnon[ -]thinking\b/.test(full)) continue;
+    // An exact route can use a different version separator, e.g. 3-5 vs 3.5.
     if (
-      !tokens.every((t) =>
-        t.length === 1 && tokens.length > 1
-          ? terms[0].includes(t)
-          : terms.some((s) => s.includes(t)),
-      )
+      q !== route &&
+      !digits.every((n) => available.some((v) => matchesNumber(n, v)))
     )
       continue;
-    const exact = key && full === q ? 2 : key && terms[0] === key ? 1 : 0;
+    if (explicitHigh && !/\bhigh\b/.test(full)) continue;
+    if (positive && /\bnon[ -](thinking|reasoning)\b/.test(full)) continue;
+    if (key && terms[0].startsWith(key + "+")) continue;
+    if (
+      !tokens.every(({ text, joined }) => {
+        // Short codes such as o3 and R1 cannot cross a word boundary
+        // (Nano-30B and Ember 1.0 would otherwise be false hits).
+        if (/^[a-z]\d+$/.test(text) || (text === "r" && tokens.length > 1))
+          return full
+            .split(/[\s(),-]+/)
+            .some((word) => word === text || word.startsWith(text + "."));
+        if (text.length === 1 && tokens.length > 1)
+          return terms[0].includes(text);
+        if (terms.some((s) => s.includes(text))) return true;
+        if (!joined || !available.length) return false;
+        const [, family, version, suffix] = joined;
+        return (
+          (terms[0].startsWith(family) || terms.includes(family)) &&
+          matchesNumber(version, available[0]) &&
+          terms[0].includes(version + suffix)
+        );
+      })
+    )
+      continue;
+    // For a family and version, list the plain release before effort variants.
+    let exact = 0;
+    if (q === route || full === q) exact = 3;
+    else if (terms[0] === key) exact = 2;
+    else if (
+      digits.length === 1 &&
+      digits[0] === available[0] &&
+      key.length > digits[0].length &&
+      key.endsWith(digits[0]) &&
+      terms[0].endsWith(digits[0])
+    )
+      exact = 1;
     matches.push({ m, exact, order: priority(m, order) });
   }
   return matches

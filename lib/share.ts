@@ -3,6 +3,7 @@ import {
   boardTitle,
   isKind,
   legacyPair,
+  modelLabel,
   resolveIds,
   type Boards,
   type Catalog,
@@ -19,6 +20,37 @@ export function asPair(value: unknown): Pair | undefined {
   if (isKind(a) && isKind(b) && a !== b) return [a, b];
 }
 
+const queryLimit = 1800;
+const shareFields = ["models", "boards", "board", "ref"];
+
+// Earlier versions shared a query string. Only a fragment beginning with
+// "models=" belongs to this view. Ordinary anchors are local page state.
+export function shareQuery(page: string) {
+  const { search, searchParams, hash } = new URL(page);
+  const board = searchParams.get("board");
+  if (
+    searchParams.has("models") ||
+    board === "text" ||
+    board === "code" ||
+    !hash.startsWith("#models=")
+  )
+    return search;
+  return "?" + hash.slice(1);
+}
+
+export function cleanLink(page: string) {
+  const url = new URL(page);
+  for (const key of shareFields) {
+    if (url.searchParams.has(key)) url.searchParams.delete(key);
+  }
+  if (url.hash.startsWith("#models=")) {
+    const params = new URLSearchParams(url.hash.slice(1));
+    for (const key of shareFields) params.delete(key);
+    url.hash = params.toString();
+  }
+  return url.href;
+}
+
 // Share only intentional choices. Never carry the page's other query
 // parameters, hashes, private preferences or the rest of a watchlist.
 export function linkFor(page: string, ids: string[], { pair, baseline }: View) {
@@ -29,6 +61,12 @@ export function linkFor(page: string, ids: string[], { pair, baseline }: View) {
   url.searchParams.set("boards", pair.join(","));
   if (baseline && validReference(baseline, ids))
     url.searchParams.set("ref", baseline);
+  // Keep short links intact. A large watchlist can exceed server request
+  // limits. The browser keeps the fragment locally, with identical encoding.
+  if (url.href.length > queryLimit) {
+    url.hash = url.search.slice(1);
+    url.search = "";
+  }
   return url.href;
 }
 
@@ -102,7 +140,7 @@ export function exportText(
         ]),
   ];
   const rows = items.map((m) => [
-    m.name,
+    modelLabel(m, en),
     m.organization,
     ...pair.flatMap((k) => {
       const b = m[k];

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
+import { verifyCalendar } from "./browser-calendar.mjs";
+import { verifyLinks } from "./browser-links.mjs";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:3000";
 const folder = process.env.SHOTS;
@@ -343,6 +345,10 @@ try {
   console.log("Invalid, older, and disconnected response recovery passed");
   await retrySession(raw);
   console.log("Retry preserves in-memory settings and selection");
+  await verifyCalendar({ browser, base, raw, save });
+  console.log("UTC day changes on active and resumed tabs passed");
+  await verifyLinks({ browser, base, raw, save });
+  console.log("Long shared links and in-tab navigation passed");
   await tabs();
   console.log("Two-tab edit and selection isolation passed");
   assert.deepEqual(errors, []);

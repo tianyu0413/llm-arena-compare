@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { indexCatalog, discover } from "../lib/discovery.ts";
+import { indexCatalog, discover, nameMatches } from "../lib/discovery.ts";
 import { catalog } from "../lib/watch.ts";
 import { decodeSnapshot } from "../lib/arena.ts";
 import raw from "../data/snapshot.json" with { type: "json" };
@@ -55,6 +55,71 @@ test("effort and execution variants are discoverable and priced independently", 
   assert.equal(q.length, new Set(q.map((m) => m.id)).size);
   assert.equal(search("Qwen3.8-27B", { priced: true }).length, 0);
 });
+
+test("joined family aliases find versions, without becoming exact names", () => {
+  for (const [joined, spaced, first] of [
+    ["ChatGPT5.5", "chatgpt 5.5", "GPT-5.5"],
+    ["ＣｈａｔＧＰＴ－５．５", "ChatGPT 5.5", "GPT-5.5"],
+    ["Claude4.8", "Claude 4.8", "Claude Opus 4.8"],
+    ["Kimi2.6", "Kimi 2.6", "Kimi K2.6"],
+    ["MiMo2.6", "MiMo 2.6", "MiMo-V2.6-Pro"],
+    ["小米MiMo2.6", "小米 2.6", "MiMo-V2.6-Pro"],
+  ]) {
+    const items = search(joined);
+    assert.deepEqual(items, search(spaced), joined);
+    assert.ok(
+      items.some((m) => m.name === first),
+      joined,
+    );
+    assert.ok(items.every((m) => !nameMatches(m, joined)));
+  }
+  assert.equal(search("ChatGPT5.5")[0].name, "GPT-5.5");
+  assert.equal(search("Claude4.8")[0].name, "Claude Opus 4.8");
+  const base = search("GPT-5.5")[0];
+  assert.ok(nameMatches(base, " ＧＰＴ‑５．５ "));
+  assert.ok(!nameMatches(base, "GPT-5.5 (High)"));
+  assert.ok(!nameMatches(base, "GPT5.5"));
+});
+
+test("numbers stay separate from parameter sizes, dates and other versions", () => {
+  const gemini = search("谷歌3.1");
+  assert.ok(gemini.length);
+  assert.ok(gemini.every((m) => m.name.includes("3.1")));
+  assert.ok(search("Gemma 31B").some((m) => m.name === "Gemma 4 31B"));
+  const opus = search("Claude Opus 5 High");
+  assert.ok(opus.length);
+  assert.ok(opus.every((m) => m.name.startsWith("Claude Opus 5")));
+  assert.ok(search("Grok 4.20").length);
+  assert.ok(!search("Grok 4.2").some((m) => m.name.includes("4.20")));
+  assert.ok(
+    search("Grok 4 Fast Reasoning").every(
+      (m) => !/non-reasoning/i.test(m.name),
+    ),
+  );
+});
+
+test("short codes and plus signs stay attached to the right model", () => {
+  for (const q of ["o3", "R1"]) {
+    const rows = search(q);
+    assert.ok(rows.length);
+    assert.ok(
+      rows.every((m) => m.name.toLowerCase().includes(q.toLowerCase())),
+    );
+  }
+  assert.ok(search("Command R 08-2024").every((m) => !m.name.includes("+")));
+  assert.ok(search("Command R+").every((m) => m.name.includes("+")));
+  // Test-only names, including a deliberately higher-ranked suffix variant.
+  const entries = ["o3-pro", "o3", "o30", "Nano-30B"].map((name, rank) => [
+    name,
+    { id: name, name, organization: "test", text: { rank: rank + 1 } },
+  ]);
+  const fixture = indexCatalog(new Map(entries));
+  const names = (query) =>
+    discover(fixture, { query, order: "text", pair }).map((m) => m.name);
+  assert.deepEqual(names("o3"), ["o3", "o3-pro"]);
+  assert.deepEqual(names("o3-pro"), ["o3-pro"]);
+  assert.deepEqual(names("o3 pro"), ["o3-pro"]);
+});
 test("coverage and price filters intersect without hiding records from the catalog", () => {
   for (const pair of [
     ["text", "coding"],
@@ -94,5 +159,9 @@ test("all distinct complete names resolve first and every duplicate stays availa
         list.some((m) => m.id === item.id),
         item.name,
       );
+    if (item.router) {
+      assert.ok(nameMatches(item, item.router.toUpperCase()));
+      assert.equal(search(item.router)[0]?.id, item.id, item.router);
+    }
   }
 });

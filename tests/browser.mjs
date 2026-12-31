@@ -186,6 +186,29 @@ try {
   await page.waitForFunction(
     () => document.activeElement === document.querySelectorAll(".result")[30],
   );
+  // A provider or family can identify several effort levels. Inspect the
+  // first result on Enter instead of silently saving a variant.
+  await search.fill("ChatGPT5.5");
+  assert.ok((await results.count()) > 1);
+  await search.press("Enter");
+  assert.ok(
+    await results.first().evaluate((b) => b === document.activeElement),
+  );
+  assert.deepEqual(await watch(), saved);
+  await page.keyboard.press("ArrowUp");
+  assert.ok(await search.evaluate((b) => b === document.activeElement));
+  const precise = raw.catalog.find(
+    (m) =>
+      !m.ambiguous && !saved.includes(m.id) && /GLM-5\.3-Flash$/i.test(m.name),
+  );
+  assert.ok(precise);
+  await search.fill(precise.name);
+  await search.press("Enter");
+  await page
+    .locator('[data-result="' + precise.id + '"][aria-pressed="true"]')
+    .waitFor();
+  await page.locator('[data-result="' + precise.id + '"]').click();
+  assert.deepEqual(await watch(), saved);
   await search.fill("GPT-5.5");
   assert.equal(
     await results.first().getAttribute("data-result"),

@@ -28,7 +28,14 @@ import {
   sorted,
   type Settings,
 } from "@/lib/preferences";
-import { exportText, linkFor, parseShared, type View } from "@/lib/share";
+import {
+  cleanLink,
+  exportText,
+  linkFor,
+  parseShared,
+  shareQuery,
+  type View,
+} from "@/lib/share";
 import {
   boardName,
   initialColumns,
@@ -74,7 +81,7 @@ export function ArenaDashboard() {
   const { snapshot, error, reload, pending } = useSnapshot();
   if (!snapshot) {
     return (
-      <main className="state" role="status">
+      <main className="state" aria-live="polite">
         <span className="brand">
           <span />
           LLM Arena Compare
@@ -92,7 +99,9 @@ export function ArenaDashboard() {
             </button>
           </>
         ) : (
-          <div className="loader" aria-label="正在读取自选 · Loading" />
+          <div className="loader" role="status">
+            <span className="sr-only">正在读取自选 · Loading</span>
+          </div>
         )}
       </main>
     );
@@ -110,7 +119,7 @@ function Workspace({
   pending: boolean;
   reload: () => void;
 }) {
-  const [query, setQuery] = useState(() => location.search);
+  const [query, setQuery] = useState(() => shareQuery(location.href));
   const [view, setView] = useState<Partial<View>>({});
   const link = useMemo(() => parseShared(query, all), [query, all]);
   const shared = link && { ...link, ...view };
@@ -161,6 +170,30 @@ function Workspace({
   const listBeforeSearch = useRef(s.watch);
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => () => clearTimeout(timer.current), []);
+  // A large comparison lives in the URL fragment and may open in this
+  // already-loaded tab. Reset transient controls, never the saved list.
+  useEffect(() => {
+    function navigate() {
+      const next = shareQuery(location.href);
+      if (query === next) return;
+      const params = new URLSearchParams(next);
+      setQuery(next);
+      setLegacy(!params.has("models") && params.get("board") === "code");
+      setView({});
+      setMarked([]);
+      setTemporaryRef(undefined);
+      highlight("");
+      open(undefined);
+      notify(undefined);
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+    window.addEventListener("hashchange", navigate);
+    window.addEventListener("popstate", navigate);
+    return () => {
+      window.removeEventListener("hashchange", navigate);
+      window.removeEventListener("popstate", navigate);
+    };
+  }, [query]);
   useEffect(() => {
     if (link || panel) return;
     function shortcut(e: KeyboardEvent) {
@@ -237,12 +270,12 @@ function Workspace({
     setMarked(next);
   }
   function leave() {
-    setQuery("");
+    const url = cleanLink(location.href);
+    setQuery(shareQuery(url));
     setLegacy(false);
-    const url = new URL(location.href);
-    for (const key of ["board", "models", "boards", "ref"])
-      url.searchParams.delete(key);
-    history.replaceState(history.state, "", url.href);
+    setView({});
+    highlight("");
+    history.replaceState(history.state, "", url);
   }
   function changeBoard(slot: 0 | 1, k: Kind) {
     const next = replaceBoard(pair, slot, k);
@@ -777,7 +810,7 @@ function Workspace({
         </Modal>
       )}
       {notice && (!notice.undo || notice.undo.after === s) && (
-        <aside className="toast" role="status">
+        <div className="toast" role="status">
           <Check />
           {notice.text}
           {notice.undo && (
@@ -790,7 +823,7 @@ function Workspace({
               {t("撤销", "Undo")}
             </button>
           )}
-        </aside>
+        </div>
       )}
     </>
   );

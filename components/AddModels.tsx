@@ -17,7 +17,12 @@ import {
   type Lang,
   type Pair,
 } from "@/lib/watch";
-import { discover, indexCatalog, type Order } from "@/lib/discovery";
+import {
+  discover,
+  indexCatalog,
+  nameMatches,
+  type Order,
+} from "@/lib/discovery";
 import { Modal } from "./Modal";
 import { Identity } from "./Identity";
 
@@ -94,9 +99,21 @@ export function AddModels({
     if (e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
     const first = results[0];
     if (!first) return;
+    if (e.key === "Enter" && e.repeat) {
+      e.preventDefault();
+      return;
+    }
     if (e.key === "Enter" && from === -1) {
       e.preventDefault();
-      if (query.trim() && !first.ambiguous && !watched.has(first.id)) {
+      // A broad family search can match multiple versions or effort levels.
+      // Focus the first result for confirmation unless the choice is clear.
+      const precise = results.length === 1 || nameMatches(first, query);
+      if (
+        query.trim() &&
+        precise &&
+        !first.ambiguous &&
+        !watched.has(first.id)
+      ) {
         toggle(first.id);
         input.current?.select();
       } else list.current?.querySelector<HTMLButtonElement>(".result")?.focus();
