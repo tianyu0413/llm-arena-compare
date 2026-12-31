@@ -49,6 +49,7 @@ export function AddModels({
   compare: (ids: string[]) => void;
   pair: Pair;
 }) {
+  const searchLabel = t("搜索型号、厂商或别名", "Model, provider or alias");
   const [query, setQuery] = useState("");
   const [order, by] = useState<Order>(pair[0]);
   const [both, requireBoth] = useState(false);
@@ -133,11 +134,8 @@ export function AddModels({
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
-          aria-label={t("搜索模型", "Search models")}
-          placeholder={t(
-            "搜索型号、厂商或别名",
-            "Search model, provider or alias",
-          )}
+          aria-label={searchLabel}
+          placeholder={searchLabel}
           ref={input}
           onKeyDown={(e) => next(e)}
           onChange={(e) => {

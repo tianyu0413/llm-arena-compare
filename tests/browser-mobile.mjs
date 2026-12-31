@@ -100,6 +100,17 @@ async function addAndCompare(raw) {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.emulateMedia({ colorScheme: "dark" });
   await button("Add models").tap();
+  await capture("search-320-en");
+  const label = await search.getAttribute("placeholder");
+  assert.equal(await search.getAttribute("aria-label"), label);
+  // Even at 320px leave space for the native search cancel button.
+  assert.ok(
+    await search.evaluate((field) => {
+      const ctx = document.createElement("canvas").getContext("2d");
+      ctx.font = getComputedStyle(field).font;
+      return ctx.measureText(field.placeholder).width + 24 <= field.clientWidth;
+    }),
+  );
   await toggle(models[1]);
   await capture("compare-new-320-en");
   await toggle(models[1]);
