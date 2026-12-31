@@ -303,8 +303,8 @@ export function SourcePanel({ boards, t, close }: Common & { boards: Boards }) {
         </a>{" "}
         ·{" "}
         {t(
-          "基础价为每百万 Token 的美元参考价。长输入、时段、缓存与路由可能改变费用。上下文为路由报告的 Token 上限。",
-          "Base prices are in USD per million tokens. Long prompts, time, caching and routing can change costs. Context is the route’s reported token limit.",
+          "基础价为每百万 Token 的美元参考价。长输入、时段、缓存与路由可能改变费用。上下文为模型目录标注的 Token 上限，实际提供该价格的服务商可能支持更短的上下文。",
+          "Base prices are in USD per million tokens. Long prompts, time, caching and routing can change costs. Context is the catalog limit. Providers offering the listed price may support fewer tokens.",
         )}
       </p>
       <small>

@@ -28,7 +28,7 @@ export function Identity({
       </span>
       <span>
         <b>{modelLabel(m, t)}</b>
-        {!compact && <small>{detail ?? name}</small>}
+        {(!compact || detail != null) && <small>{detail ?? name}</small>}
       </span>
     </span>
   );

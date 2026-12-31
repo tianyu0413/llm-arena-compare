@@ -47,3 +47,12 @@
     font-size: 11px;
   }
 }
+
+.providerNote {
+  display: block;
+  grid-column: 1/-1;
+  margin-top: 7px;
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.45;
+}

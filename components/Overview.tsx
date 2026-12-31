@@ -421,7 +421,10 @@ export function Overview({ items, boards, colors, t, close }: Props) {
               "Scores tied at one decimal can have different Arena ranks.",
             )
           : t("微小分差未必代表稳定优势。", "Small gaps may be noise.")}{" "}
-        {t("基础价按每百万 Token 计。", "Base USD per million tokens.")}
+        {t(
+          "基础价按每百万 Token 计，与上下文上限可能来自不同提供商。",
+          "Base USD per million tokens. Context limits can vary by provider.",
+        )}
         {items.some(conditional) &&
           t(
             " * 有分档或分时价，详见模型明细。",

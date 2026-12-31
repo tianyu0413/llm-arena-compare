@@ -93,3 +93,14 @@ export function Pricing({ item, t, withBase = false }: Props) {
     </div>
   );
 }
+
+export function ProviderNote({ t }: { t: Lang }) {
+  return (
+    <small className={styles.providerNote}>
+      {t(
+        "参考价和上下文上限可能来自不同提供商。",
+        "Prices and context limits may come from different providers.",
+      )}
+    </small>
+  );
+}

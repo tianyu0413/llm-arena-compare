@@ -646,6 +646,12 @@ function Workspace({
           all={all}
           pair={pair}
           watch={s.watch}
+          selected={selected}
+          compare={(ids) => {
+            select(ids);
+            close();
+            window.scrollTo({ top: 0, behavior: "instant" });
+          }}
           toggle={(id) => {
             if (s.watch.includes(id) && s.watch.length <= 2) select([]);
             else if (selected.includes(id))

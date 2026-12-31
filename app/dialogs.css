@@ -190,6 +190,22 @@ dialog textarea {
 .add-dialog {
   width: min(580px, 94vw);
 }
+.add-dialog [data-compare="true"] small {
+  flex: 1;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+@media (max-width: 460px) {
+  .add-dialog [data-compare="true"] {
+    gap: 7px;
+  }
+  .add-dialog [data-compare="true"] button {
+    min-width: 0;
+    padding-inline: 10px;
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+}
 .add-dialog section {
   display: flex;
   flex-direction: column;

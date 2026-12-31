@@ -12,7 +12,7 @@ import {
   type Pair,
 } from "@/lib/watch";
 import { Identity } from "./Identity";
-import { Pricing, price, rateLabel, RateLink } from "./Pricing";
+import { Pricing, price, rateLabel, RateLink, ProviderNote } from "./Pricing";
 import styles from "./SoloProfile.module.css";
 
 type Props = {
@@ -66,6 +66,7 @@ function PricingSummary({ item, t }: Pick<Props, "item" | "t">) {
           <Pricing item={item} t={t} />
         </details>
       )}
+      <ProviderNote t={t} />
     </div>
   );
 }

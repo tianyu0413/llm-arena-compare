@@ -30,7 +30,9 @@ export function AddModels({
   close,
   all,
   watch,
-  toggle,
+  toggle: updateWatch,
+  selected,
+  compare,
   pair,
 }: {
   t: Lang;
@@ -38,6 +40,8 @@ export function AddModels({
   all: Catalog;
   watch: string[];
   toggle: (id: string) => void;
+  selected: string[];
+  compare: (ids: string[]) => void;
   pair: Pair;
 }) {
   const [query, setQuery] = useState("");
@@ -62,6 +66,26 @@ export function AddModels({
   );
   const rankNames = labels(t, pair);
   const watched = new Set(watch);
+  // Only offer to compare models added in this dialog. A second tab can
+  // edit the same watchlist without joining the current comparison.
+  const [added, setAdded] = useState<string[]>([]);
+  const additions = added.filter(
+    (id) => watched.has(id) && !selected.includes(id),
+  );
+  const group = [...selected, ...additions];
+  const offer =
+    additions.length > 0 &&
+    group.length >= 2 &&
+    (selected.length > 0 || group.length < watch.length);
+  function toggle(id: string) {
+    const adding = !watched.has(id);
+    setAdded((prev) =>
+      adding
+        ? [...new Set([...prev, id])]
+        : prev.filter((other) => other !== id),
+    );
+    updateWatch(id);
+  }
   const reset = () => {
     setLimit(batch);
     list.current?.scrollTo(0, 0);
@@ -162,7 +186,10 @@ export function AddModels({
       </div>
       <div className="search-count">
         <span role="status">
-          {t(results.length + " 个结果", results.length + " matches")}
+          {t(
+            results.length + " 个结果",
+            results.length === 1 ? "1 match" : results.length + " matches",
+          )}
         </span>
         <span>
           {order === "context"
@@ -284,15 +311,32 @@ export function AddModels({
           </button>
         )}
       </div>
-      <div className="dialog-actions">
-        <small role="status">
-          {t("已自选 " + watch.length + " 个", "Watching " + watch.length)}
-          {watch.length > 0 && (
-            <span className="remove-hint">
-              {t(" · 再点可移除", " · Tap again to remove")}
-            </span>
-          )}
-        </small>
+      <div className="dialog-actions" data-compare={offer}>
+        {offer ? (
+          <>
+            <small role="status">
+              {selected.length
+                ? t(
+                    "已选 " + selected.length + " + ",
+                    selected.length + " selected + ",
+                  )
+                : ""}
+              {t("新增 " + additions.length, additions.length + " new")}
+            </small>
+            <button className="secondary" onClick={() => compare(group)}>
+              {t("对比 " + group.length + " 项", "Compare " + group.length)}
+            </button>
+          </>
+        ) : (
+          <small role="status">
+            {t("已自选 " + watch.length + " 个", "Watching " + watch.length)}
+            {watch.length > 0 && (
+              <span className="remove-hint">
+                {t(" · 再点可移除", " · Tap again to remove")}
+              </span>
+            )}
+          </small>
+        )}
         <button className="primary" onClick={close}>
           {t("完成", "Done")}
         </button>

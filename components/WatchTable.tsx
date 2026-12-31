@@ -21,9 +21,10 @@ import {
   type Lang,
   type Pair,
 } from "@/lib/watch";
+import { kinds } from "@/lib/arena";
 import { displayScore } from "@/lib/comparison";
 import { Identity } from "./Identity";
-import { Pricing, price, rateLabel, RateLink } from "./Pricing";
+import { Pricing, price, ProviderNote, rateLabel, RateLink } from "./Pricing";
 import styles from "./WatchTable.module.css";
 
 type Props = {
@@ -37,6 +38,7 @@ type Props = {
   highlight: string;
   onHighlight: (id: string) => void;
   visible: readonly Column[];
+  prices?: boolean;
   selected?: string[];
   select?: (ids: string[]) => void;
   manage?: (m: Item) => void;
@@ -64,7 +66,7 @@ const pairColumn: Partial<Record<Column, Column>> = {
 
 // On narrow screens keep the active sort visible, then give each board a
 // column. A score and its rank can share the same cell.
-function narrowColumns(visible: readonly Column[], sort?: Column) {
+export function narrowColumns(visible: readonly Column[], sort?: Column) {
   const candidates: Column[] = [
     ...(sort ? [sort] : []),
     "ts",
@@ -77,6 +79,47 @@ function narrowColumns(visible: readonly Column[], sort?: Column) {
     if (shown.size === 2) break;
   }
   return shown;
+}
+
+// Selecting changes the height of the charts and inserts a sticky toolbar
+// above the table. Preserve the touched/focused row through the next layout
+// and the charts' resize pass, but yield immediately to user scrolling.
+function anchorSelection(input: HTMLInputElement) {
+  const start = input.getBoundingClientRect().top;
+  const observer = new AbortController();
+  const stop = () => observer.abort();
+  for (const name of ["touchmove", "wheel", "keydown", "pointerdown"]) {
+    window.addEventListener(name, stop, {
+      signal: observer.signal,
+      passive: true,
+    });
+  }
+  let frames = 2;
+  function align() {
+    if (!input.isConnected || observer.signal.aborted) return stop();
+    const bar = input.closest("main")?.querySelector<HTMLElement>(".bulk");
+    const target = bar ? Math.max(start, bar.offsetHeight + 8) : start;
+    const delta = input.getBoundingClientRect().top - target;
+    if (Math.abs(delta) >= 0.5)
+      window.scrollBy({ top: delta, behavior: "instant" });
+    if (--frames) requestAnimationFrame(align);
+    else stop();
+  }
+  requestAnimationFrame(align);
+}
+
+function contextLabel(m: Item, t: Lang) {
+  if (!m.context)
+    return m.router ? t("上限 —", "Max context —") : t("暂无报价", "No price");
+  return (
+    <span
+      className={styles.context}
+      title={t("上下文上限 · Token", "Maximum context · tokens")}
+    >
+      <span>{t("上下文上限", "Max context")}</span>{" "}
+      <span>{numeric.format(Number(m.context))}</span>
+    </span>
+  );
 }
 
 type MetricProps = Pick<Props, "t" | "pair" | "boards"> & {
@@ -135,7 +178,7 @@ function Metric({ m, c, t, pair, boards, exact }: MetricProps) {
 
 type DetailProps = Pick<
   Props,
-  "boards" | "pair" | "t" | "visible" | "baseline" | "onBaseline"
+  "boards" | "pair" | "t" | "visible" | "baseline" | "onBaseline" | "prices"
 > & {
   m: Item;
   comparable: boolean;
@@ -151,12 +194,17 @@ function Details({
   onBaseline,
   comparable,
   narrow,
+  prices,
 }: DetailProps) {
   const names = labels(t, pair);
   const hasRates = !!rateLabel(m, t);
-  const details = columns.filter(
-    (c) => !hasRates || (c !== "priceInput" && c !== "priceOutput"),
-  );
+  const here = pair.some((k) => m[k]);
+  const details = columns.filter((c) => {
+    if (c === "context") return !prices && (here || !!m.context);
+    if (c === "priceInput" || c === "priceOutput")
+      return !hasRates && !prices && (here || !!m.router);
+    return here;
+  });
   return (
     <div className={styles.detail}>
       <div className={styles.meta}>
@@ -177,27 +225,47 @@ function Details({
           </button>
         )}
       </div>
-      <dl className={styles.metrics}>
-        {details.map((c) => (
-          <div
-            key={c}
-            data-shown={visible.includes(c) && c !== "context"}
-            data-compact={
-              c !== "context" &&
-              visible.includes(c) &&
-              (narrow.has(c) || narrow.has(pairColumn[c] ?? c))
-            }
-          >
-            <dt>
-              {c === "context" ? t("上下文上限", "Context limit") : names[c]}
-            </dt>
-            <dd>
-              <Metric {...{ m, c, t, pair, boards }} exact />
-            </dd>
-          </div>
-        ))}
-      </dl>
+      {!here && (
+        <div className={styles.available}>
+          <span>
+            {m.ambiguous
+              ? t("当前两榜未匹配", "Unmatched here")
+              : t("当前两榜暂无数据", "No scores on either board")}
+          </span>
+          {kinds.map(
+            (k) =>
+              m[k] && (
+                <b key={k}>
+                  {boardName(t, k)} #{m[k].rank}
+                </b>
+              ),
+          )}
+        </div>
+      )}
+      {!!details.length && (
+        <dl className={styles.metrics}>
+          {details.map((c) => (
+            <div
+              key={c}
+              data-shown={visible.includes(c) && c !== "context"}
+              data-compact={
+                c !== "context" &&
+                visible.includes(c) &&
+                (narrow.has(c) || narrow.has(pairColumn[c] ?? c))
+              }
+            >
+              <dt>
+                {c === "context" ? t("上下文上限", "Context limit") : names[c]}
+              </dt>
+              <dd>
+                <Metric {...{ m, c, t, pair, boards }} exact />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <Pricing item={m} t={t} withBase />
+      {m.router && <ProviderNote t={t} />}
     </div>
   );
 }
@@ -209,6 +277,7 @@ export function WatchTable({
   pair,
   colors,
   visible,
+  prices = false,
   selected = [],
   select,
   manage,
@@ -226,6 +295,9 @@ export function WatchTable({
   const [expanded, setExpanded] = useState<string[]>([]);
   const names = labels(t, pair);
   const narrow = narrowColumns(visible, sort);
+  const sortOptions: readonly Column[] = prices
+    ? [...visible, "context"]
+    : visible;
   const checked = new Set(selected);
   const all = items.length > 0 && items.every((m) => checked.has(m.id));
   const focused = checked.size >= 2;
@@ -238,9 +310,15 @@ export function WatchTable({
   });
   const SortArrow = direction === 1 ? ArrowUp : ArrowDown;
   return (
-    <div className={styles.sheet + " sheet"}>
+    <div className={styles.sheet + " sheet"} data-prices={prices}>
       <div className={styles.scroller}>
-        <table aria-label={t("模型明细", "Model details")}>
+        <table
+          aria-label={
+            prices
+              ? t("模型价格", "Model prices")
+              : t("模型明细", "Model details")
+          }
+        >
           <thead>
             <tr>
               {select && (
@@ -253,7 +331,10 @@ export function WatchTable({
                       ref={(node) => {
                         if (node) node.indeterminate = !all && checked.size > 0;
                       }}
-                      onChange={() => select(all ? [] : items.map((m) => m.id))}
+                      onChange={(e) => {
+                        anchorSelection(e.currentTarget);
+                        select(all ? [] : items.map((m) => m.id));
+                      }}
                     />
                   </label>
                 </th>
@@ -265,7 +346,9 @@ export function WatchTable({
                 {onSort && (
                   <span className={styles.mobileSort}>
                     <label>
-                      {t("排序", "Sort")}
+                      {prices && sort === "context"
+                        ? names.context
+                        : t("排序", "Sort")}
                       <ChevronDown />
                       <select
                         value={sort ?? ""}
@@ -277,9 +360,11 @@ export function WatchTable({
                         }
                       >
                         <option value="">
-                          {t("手动排序", "Manual order")}
+                          {prices
+                            ? t("按明细顺序", "Details order")
+                            : t("手动排序", "Manual order")}
                         </option>
-                        {visible.map((c) => (
+                        {sortOptions.map((c) => (
                           <option key={c} value={c}>
                             {names[c]}
                           </option>
@@ -379,7 +464,10 @@ export function WatchTable({
                             type="checkbox"
                             aria-label={name}
                             checked={status}
-                            onChange={() => select(toggle(selected, m.id))}
+                            onChange={(e) => {
+                              anchorSelection(e.currentTarget);
+                              select(toggle(selected, m.id));
+                            }}
                           />
                         </label>
                       </td>
@@ -392,7 +480,12 @@ export function WatchTable({
                         onClick={toggleRow}
                       >
                         <i style={{ backgroundColor: colors.get(m.id) }} />
-                        <Identity m={m} t={t} compact />
+                        <Identity
+                          m={m}
+                          t={t}
+                          compact
+                          detail={prices ? contextLabel(m, t) : undefined}
+                        />
                         {pins?.includes(m.id) && (
                           <Pin
                             className={styles.pin}
@@ -431,9 +524,10 @@ export function WatchTable({
                               aria-expanded={open}
                               title={rateInfo ?? undefined}
                             >
-                              {!!m.timeRates?.length && (
-                                <Clock3 aria-hidden="true" />
-                              )}
+                              {!!m.timeRates?.length &&
+                                (!prices || c === "priceInput") && (
+                                  <Clock3 aria-hidden="true" />
+                                )}
                               {metric}
                               <span className="sr-only">{rateInfo}</span>
                             </button>
@@ -476,7 +570,7 @@ export function WatchTable({
                       >
                         <Details
                           {...shared}
-                          {...{ visible, baseline, onBaseline, narrow }}
+                          {...{ visible, baseline, onBaseline, narrow, prices }}
                           comparable={canCompare}
                         />
                       </td>

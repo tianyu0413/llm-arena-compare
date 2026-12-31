@@ -53,7 +53,7 @@ export function parseShared(
 }
 
 const attribution =
-  "Arena https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · selected categories and comparison date rank minus current rank · OpenRouter base rates https://openrouter.ai/api/v1/models · provider, time and prompt length can affect prices";
+  "Arena https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · selected categories and comparison date rank minus current rank · OpenRouter base rates https://openrouter.ai/api/v1/models · provider, time and prompt length can affect prices · listed context may be lower at the quoted price";
 const en = (_: string, english: string) => english;
 
 function field(v: unknown, markdown: boolean) {

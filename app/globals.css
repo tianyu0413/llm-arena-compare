@@ -369,6 +369,7 @@ header {
 }
 .details-heading .hint {
   font-size: 12px;
+  white-space: nowrap;
 }
 .details-heading .unit span:last-child {
   display: none;
@@ -676,9 +677,11 @@ html:has(.with-selection) {
     gap: 8px;
   }
   .views {
-    gap: 16px;
+    gap: 13px;
   }
   .views button {
+    min-width: 40px;
+    justify-content: center;
     font-size: 14px;
   }
   .details-heading .plain {
@@ -756,13 +759,6 @@ html:has(.with-selection) {
     padding-inline: 7px;
     font-size: 12px;
   }
-  .bulk {
-    gap: 1px;
-    padding: 3px 0;
-  }
-  .bulk button {
-    padding-inline: 7px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -826,19 +822,33 @@ html:has(.with-selection) {
     max-width: calc(100% - 125px);
   }
 }
-@media (max-width: 365px) {
+@media (max-width: 405px) {
   .bulk {
     gap: 0;
+    padding: 3px 0;
   }
   .bulk button {
-    padding-inline: 6px;
+    padding-inline: 7px;
   }
   .bulk:lang(en) button.primary svg {
     display: none;
   }
 }
 
+@media (max-width: 365px) {
+  .bulk button {
+    padding-inline: 6px;
+  }
+}
 @media (max-width: 445px) {
+  .details-heading[data-view="details"] .unit span:first-child {
+    display: none;
+  }
+  .details-heading[data-view="details"] .unit span:last-child {
+    display: inline;
+  }
+}
+@media (max-width: 365px) {
   .details-heading .unit span:first-child {
     display: none;
   }
@@ -847,13 +857,13 @@ html:has(.with-selection) {
   }
 }
 @media (max-width: 375px) {
-  .details-heading:lang(en) .views {
+  .details-heading .views {
     gap: 11px;
   }
-  .details-heading:lang(en) .views button {
+  .details-heading .views button {
     font-size: 13px;
   }
-  .details-heading:lang(en) .unit {
+  .details-heading .unit {
     font-size: 11px;
   }
 }

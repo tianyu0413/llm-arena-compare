@@ -51,6 +51,9 @@
 .sheet th[aria-sort] svg {
   color: var(--accent);
 }
+.sort:focus-visible {
+  outline-offset: -2px;
+}
 .sheet tbody tr[data-active="true"] > * {
   background: var(--wash);
 }
@@ -108,6 +111,13 @@
 }
 .name :global(.identity b) {
   overflow-wrap: anywhere;
+}
+.name :global(.identity small) {
+  font-size: 11.5px;
+  overflow-wrap: normal;
+}
+.context > span {
+  white-space: nowrap;
 }
 .pin {
   color: var(--accent);
@@ -200,6 +210,10 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+.detail > small {
+  flex-basis: 100%;
+  margin-top: -5px;
+}
 .meta,
 .metrics {
   display: flex;
@@ -247,6 +261,19 @@
 }
 .metrics dd {
   margin: 0;
+}
+.available {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+}
+.available span {
+  color: var(--sub);
+}
+.available b {
+  font-weight: 550;
+  white-space: nowrap;
 }
 .short,
 .mobileSort,
@@ -339,6 +366,7 @@
   }
   .mobileSort label:focus-within {
     outline: 2px solid var(--accent);
+    outline-offset: -2px;
   }
   .mobileSort button {
     color: var(--accent);
@@ -358,6 +386,11 @@
   .sheet [data-narrow="true"] {
     width: 18%;
     min-width: 67px;
+  }
+  .sheet[data-prices="true"] .price {
+    justify-content: flex-end;
+    min-height: 36px;
+    width: 100%;
   }
   .sheet .expanded {
     padding: 14px;
@@ -418,6 +451,18 @@
     min-width: 58px;
     width: 17%;
     padding-inline: 4px;
+  }
+  .name :global(.identity small) {
+    font-size: 11px;
+  }
+  .sheet[data-prices="true"] .name :global(.identity) {
+    flex: 1;
+  }
+  .sheet[data-prices="true"] .pin + .expand {
+    display: none;
+  }
+  .sheet[data-prices="true"] .price {
+    gap: 2px;
   }
   .sheet thead th {
     font-size: 11.5px;
@@ -481,6 +526,19 @@
     min-width: 50px;
     padding-inline: 3px;
   }
+  .sheet[data-prices="true"] [data-column] {
+    padding-inline: 2px;
+  }
+  .sheet[data-prices="true"] [data-column="priceOutput"] {
+    padding-left: 5px;
+  }
+  .name :global(.identity small) {
+    font-size: 10.5px;
+    letter-spacing: -0.12px;
+  }
+  .sheet[data-prices="true"] .name {
+    gap: 3px;
+  }
   .sheet .check,
   .check label {
     min-width: 25px;
@@ -489,6 +547,9 @@
   .name :global(.logo),
   .sort svg {
     display: none;
+  }
+  .sheet th[aria-sort] .sort svg {
+    display: inline-block;
   }
   .name {
     gap: 4px;
