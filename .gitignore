@@ -40,3 +40,6 @@ next-env.d.ts
 
 # local generated screenshots
 arena-model-compare-*.png
+
+*.tsbuildinfo
+data/*.json.tmp
