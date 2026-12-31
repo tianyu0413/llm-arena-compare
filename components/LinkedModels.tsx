@@ -43,10 +43,14 @@ export function LinkedRow({
     <tr
       {...props}
       data-active={active === model}
-      onPointerEnter={(event) => {
-        if (event.pointerType === "mouse") highlight(model);
+      // Scrolling under a stationary cursor fires pointerenter. Wait for
+      // an actual move before overriding a keyboard focus or selection.
+      onPointerMove={(event) => {
+        if (event.pointerType === "mouse" && active !== model) highlight(model);
       }}
-      onPointerLeave={() => highlight("")}
+      onPointerLeave={() => {
+        if (active === model) highlight("");
+      }}
       onFocus={(event) => {
         if (event.target.matches(":focus-visible")) highlight(model);
       }}

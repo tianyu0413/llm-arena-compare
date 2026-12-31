@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { chromium } from "playwright-core";
+import { verifyLocate } from "./browser-locate.mjs";
 import { verifyHighlights } from "./browser-highlight.mjs";
 import { verifyCalendar } from "./browser-calendar.mjs";
 import { verifyChartRotation } from "./browser-rotation.mjs";
@@ -429,6 +430,8 @@ try {
   );
   await verifyHighlights({ browser, base, raw, save });
   console.log("Pointer, keyboard and selection highlights passed");
+  await verifyLocate({ browser, base, raw, save });
+  console.log("On-demand location in independently ordered charts passed");
   await verifyChartRotation({ browser, base, raw, save });
   console.log("Chart rotation and middle-page anchors passed");
   await verifySticky({ browser, base, raw, save });

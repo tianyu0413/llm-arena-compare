@@ -358,6 +358,7 @@ function Chart({
             </div>
             <div
               ref={viewport}
+              data-plot-window=""
               className={styles.viewport}
               onKeyDown={navigate}
             >
@@ -410,12 +411,14 @@ function Chart({
                         if (e.detail) onHighlight("");
                         onBaseline(item.id);
                       }}
-                      onPointerEnter={(e) => {
-                        if (e.pointerType === "mouse") onHighlight(item.id);
+                      onPointerMove={(e) => {
+                        if (e.pointerType === "mouse" && highlight !== item.id)
+                          onHighlight(item.id);
                       }}
                       onPointerLeave={(e) => {
                         if (
                           e.pointerType === "mouse" &&
+                          highlight === item.id &&
                           !e.currentTarget.matches(":focus-visible")
                         )
                           onHighlight("");

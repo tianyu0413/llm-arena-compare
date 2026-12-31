@@ -274,6 +274,18 @@ button.title:hover,
 .column[data-active="true"] .label {
   background: var(--wash);
 }
+@media (hover: none) {
+  .column[data-active="true"],
+  .column[data-active="true"] .label {
+    background: var(--tint);
+  }
+  .column[data-active="true"] {
+    box-shadow: inset 0 -2px var(--accent);
+  }
+  .column[data-active="true"] .caption {
+    color: var(--ink);
+  }
+}
 @media (hover: hover) {
   .columns[data-active="true"] .column[data-active="false"] .bar {
     box-shadow: inset 0 0 0 80px color-mix(in srgb, var(--bg) 57%, transparent);

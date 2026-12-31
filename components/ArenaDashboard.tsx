@@ -599,7 +599,7 @@ function Workspace({
                       share,
                       download,
                       markdown,
-                      count: selected.length,
+                      selection: selected,
                       clear: () => select([]),
                       show: (prices: boolean) =>
                         open(

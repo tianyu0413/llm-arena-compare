@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useChartJump } from "./useChartJump";
 import {
   Check,
   ChevronDown,
@@ -6,6 +6,7 @@ import {
   Download,
   Info,
   Link2,
+  LocateFixed,
   Monitor,
   Moon,
   Sun,
@@ -186,7 +187,7 @@ export function Reference({
 }
 
 export function SelectionBar({
-  count,
+  selection,
   t,
   clear,
   show,
@@ -196,7 +197,7 @@ export function SelectionBar({
   remove,
   more,
 }: {
-  count: number;
+  selection: string[];
   t: Lang;
   clear: () => void;
   show: () => void;
@@ -206,37 +207,12 @@ export function SelectionBar({
   remove: () => void;
   more: () => void;
 }) {
-  const bar = useRef<HTMLDivElement>(null);
-  const [away, setAway] = useState(false);
+  const { bar, away, jump } = useChartJump(selection);
+  const count = selection.length;
   const single = count === 1;
-  // Show the way back to a comparison only when its first chart has
-  // actually left the viewport. A long list should never trap people below.
-  useEffect(() => {
-    const chart = bar.current?.closest("main")?.querySelector("figure");
-    if (!chart) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setAway(
-          entry.boundingClientRect.top < -8 && entry.intersectionRatio < 0.8,
-        );
-      },
-      { threshold: [0, 0.8, 1] },
-    );
-    observer.observe(chart);
-    return () => observer.disconnect();
-  }, []);
-  function jump() {
-    const heading = bar.current
-      ?.closest("main")
-      ?.querySelector<HTMLButtonElement>("figure figcaption button");
-    heading?.focus({ preventScroll: true });
-    window.scrollTo({
-      top: 0,
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "instant"
-        : "smooth",
-    });
-  }
+  const jumpLabel = single
+    ? t("在柱图中定位所选模型", "Locate selected model in charts")
+    : t("回到柱图", "Back to charts");
   const selected = t("已选 " + count, count + " selected");
   return (
     <div
@@ -264,16 +240,16 @@ export function SelectionBar({
         <TableProperties />
         {single ? t("看详情", "Profile") : t("七榜对比", "All boards")}
       </button>
-      {away && !single && (
+      {away && (
         <button
           type="button"
           className="plain jump"
           onClick={jump}
-          title={t("回到分差图", "Back to charts")}
-          aria-label={t("回到柱图", "Back to charts")}
+          title={jumpLabel}
+          aria-label={jumpLabel}
         >
-          <ArrowUp />
-          {t("看柱图", "Charts")}
+          {single ? <LocateFixed /> : <ArrowUp />}
+          {single ? t("定位", "Locate") : t("看柱图", "Charts")}
         </button>
       )}
       <button
