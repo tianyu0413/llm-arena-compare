@@ -1,5 +1,11 @@
 import { LinkedRow } from "./LinkedModels";
-import { Fragment, useLayoutEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -26,7 +32,7 @@ import { kinds } from "@/lib/arena";
 import { displayScore } from "@/lib/comparison";
 import { Identity } from "./Identity";
 import { Pricing, price, ProviderNote, rateLabel, RateLink } from "./Pricing";
-import { anchorSelection, positionList } from "./listPosition";
+import { anchorSelection, positionList, revealDetails } from "./listPosition";
 import { MissingValue } from "./MissingValue";
 import styles from "./WatchTable.module.css";
 
@@ -481,7 +487,10 @@ export function WatchTable({
                 (!focused || status) &&
                 pair.some((k, i) => m[k] && best[i] !== null);
               const rateInfo = rateLabel(m, t);
-              const toggleRow = () => setExpanded(toggle(expanded, m.id));
+              const toggleRow = (event: MouseEvent<HTMLButtonElement>) => {
+                if (!open) revealDetails(event.currentTarget);
+                setExpanded(toggle(expanded, m.id));
+              };
               const shared = { boards, pair, t, m };
               return (
                 <Fragment key={m.id}>

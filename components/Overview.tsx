@@ -352,13 +352,21 @@ function Matrix({
 function Summary({ row, ...group }: Group & { row: OverviewRow }) {
   const { t } = group;
   const [expanded, setExpanded] = useState(false);
+  const section = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (expanded)
+      section.current?.scrollIntoView({
+        block: "nearest",
+        behavior: "instant",
+      });
+  }, [expanded]);
   const { field, entries, leaders, ordered, comparable, cost, nextGap } = row;
   const count = ordered.length;
   const context = field === "context";
   const lead = leaders[0];
   const more = leaders.length > 1;
   return (
-    <div className={styles.summary} data-measure={field}>
+    <div ref={section} className={styles.summary} data-measure={field}>
       <button
         aria-expanded={expanded}
         disabled={!count}

@@ -63,6 +63,30 @@ export async function verifySticky({ browser, base, raw, save }) {
       "First result hidden or shifted: " + y,
     );
   }
+  async function expandAtBottom(row, selector = "th button[aria-expanded]") {
+    const trigger = row.locator(selector);
+    await row.evaluate((e) =>
+      scrollBy(0, e.getBoundingClientRect().bottom - innerHeight + 2),
+    );
+    await settle();
+    await tap(trigger);
+    assert.equal(await trigger.getAttribute("aria-expanded"), "true");
+    const state = await row.evaluate((e) => {
+      const header = e.closest("table").tHead.getBoundingClientRect();
+      const box = e.getBoundingClientRect();
+      const details = e.nextElementSibling.getBoundingClientRect();
+      return {
+        title: box.top - header.bottom,
+        hidden: details.bottom - innerHeight,
+      };
+    });
+    assert.ok(
+      state.title >= -1 && (state.hidden < 1 || state.title < 2),
+      JSON.stringify(state),
+    );
+    await tap(trigger);
+    assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+  }
   const input = rows.nth(10).getByRole("checkbox");
   async function edge() {
     await bottom();
@@ -107,6 +131,7 @@ export async function verifySticky({ browser, base, raw, save }) {
     await rows.first().waitFor();
     await settle();
     await edge();
+    await expandAtBottom(rows.nth(10));
     await rows.nth(9).evaluate((el) => {
       const b = el.getBoundingClientRect();
       scrollBy(0, b.y + b.height / 2 - innerHeight / 2);
@@ -119,6 +144,10 @@ export async function verifySticky({ browser, base, raw, save }) {
       "Model lost on switch to prices",
     );
     await save(page, "sticky-prices-320");
+    const quote = 'td[data-column="priceInput"] button';
+    const tiered = rows.filter({ has: get(quote) });
+    if (await tiered.count()) await expandAtBottom(tiered.first(), quote);
+    else await expandAtBottom(rows.nth(10));
     await bottom();
     await tap(get('thead [data-column="priceInput"] button'));
     await firstResult();
@@ -129,6 +158,7 @@ export async function verifySticky({ browser, base, raw, save }) {
     await tap(get(".views button").last());
     await firstResult();
     await save(page, "sticky-rank-changes-320");
+    await expandAtBottom(get("tr[data-move]").nth(10));
     await tap(get(".views button").first());
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.emulateMedia({ colorScheme: "light" });

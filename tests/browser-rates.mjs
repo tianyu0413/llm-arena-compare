@@ -115,6 +115,30 @@ export async function verifyRates({ browser, base, raw, save }) {
     await open([simple[0], ...mixed, simple[1]]);
     const price = q('dialog [data-measure="priceInput"] > button');
     if (await price.count()) {
+      // Expanding a measure at the lower edge must expose its results
+      // without moving the page behind the modal or losing focus.
+      const last = q('dialog [data-measure="context"] > button');
+      await body.evaluate((e) => (e.scrollTop = e.scrollHeight));
+      await last.focus();
+      const behind = await p.evaluate(() => scrollY);
+      await p.keyboard.press("Enter");
+      await frame();
+      assert.equal(await p.evaluate(() => scrollY), behind);
+      assert.ok(
+        await last.evaluate((button) => {
+          const region = button.closest("[data-mode]").getBoundingClientRect();
+          const first = button.nextElementSibling
+            .querySelector("li")
+            .getBoundingClientRect();
+          return (
+            button === document.activeElement &&
+            button.getBoundingClientRect().top >= region.top - 1 &&
+            first.bottom <= region.bottom + 1
+          );
+        }),
+        "First result hidden below expanded heading",
+      );
+      await p.keyboard.press("Enter");
       await price.tap();
       await check(mixed);
       await save(p, "tiered-prices-320");

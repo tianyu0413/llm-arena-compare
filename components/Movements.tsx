@@ -11,6 +11,7 @@ import {
   type Item,
   type Lang,
 } from "@/lib/watch";
+import { revealDetails } from "./listPosition";
 import styles from "./Movements.module.css";
 
 type Props = {
@@ -244,13 +245,14 @@ export function Movements({ items, boards, colors, t }: Props) {
                     <button
                       type="button"
                       aria-expanded={open}
-                      onClick={() =>
+                      onClick={(event) => {
+                        if (!open) revealDetails(event.currentTarget);
                         setExpanded(
                           open
                             ? expanded.filter((x) => x !== id)
                             : [...expanded, id],
-                        )
-                      }
+                        );
+                      }}
                     >
                       {label}
                       <ChevronDown aria-hidden="true" />

@@ -87,3 +87,23 @@ export function positionList(control: HTMLElement, keepModel = false) {
       : next.getBoundingClientRect().top - barHeight(main);
   });
 }
+
+// A tap on the last visible model can otherwise expand entirely below
+// the fold. Reveal the new row while keeping its trigger below both bars.
+export function revealDetails(button: HTMLButtonElement) {
+  const row = button.closest("tr");
+  const main = row?.closest("main");
+  if (!row || !main) return;
+  afterLayout(row, () => {
+    const details = row.nextElementSibling;
+    if (!details || button.getAttribute("aria-expanded") !== "true") return 0;
+    const head = row.closest("table")?.tHead;
+    const labels =
+      head && getComputedStyle(head).position === "sticky"
+        ? head.offsetHeight
+        : 0;
+    const room = row.getBoundingClientRect().top - barHeight(main) - labels;
+    const hidden = details.getBoundingClientRect().bottom + 6 - innerHeight;
+    return Math.min(room, Math.max(0, hidden));
+  });
+}
