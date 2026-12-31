@@ -1,23 +1,31 @@
-import { readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
-import { read, refresh } from "./source.mjs";
+import { decodeSnapshot } from "../lib/arena.ts";
+import {
+  existsSync,
+  readFileSync,
+  writeFileSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
+import { collect } from "./snapshot.mjs";
+
 const file = "data/snapshot.json";
-const old = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+const temp = file + "." + process.pid + ".tmp";
 try {
-  const { data } = await read("https://openrouter.ai/api/v1/models");
-  if (!data?.length) throw Error("Empty prices");
-  const [text, code] = await Promise.all([
-    refresh("text_style_control", "text", data, old.text),
-    refresh("webdev", "code", data, old.code),
-  ]);
-  const snapshot = { fetchedAt: new Date().toISOString(), text, code };
-  for (const b of [text, code]) {
-    const priced = b.models.filter((x) => x.priceInput && x.priceOutput);
-    if (!priced.length) throw Error("Missing prices");
-    console.log(b.date, b.previousDate, b.models.length, priced.length);
-  }
-  writeFileSync(file + ".tmp", JSON.stringify(snapshot, null, 2) + "\n");
-  renameSync(file + ".tmp", file);
+  const old = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  const snapshot = await collect(old, { report: console.log });
+  decodeSnapshot(snapshot);
+  const priced = snapshot.catalog.filter((m) => m.priceInput && m.priceOutput);
+  console.log(
+    snapshot.catalog.length,
+    "models,",
+    priced.length,
+    "price pairs,",
+    snapshot.revision,
+  );
+  writeFileSync(temp, JSON.stringify(snapshot, null, 2) + "\n", { flag: "wx" });
+  renameSync(temp, file);
 } catch (e) {
+  rmSync(temp, { force: true });
   console.error("Snapshot unchanged", e);
   process.exitCode = 1;
 }

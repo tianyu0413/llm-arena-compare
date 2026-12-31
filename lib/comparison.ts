@@ -1,60 +1,94 @@
 import type { Item } from "./watch";
 import type { Kind } from "./arena";
 
-// Allocate once per watchlist, before sorting, selection or board-specific filtering.
+// The caller retains the assignment order separately from the watchlist itself.
 const palette = [
-  "#15998b",
-  "#e47b50",
-  "#5081df",
-  "#8664cf",
-  "#d85986",
-  "#d69a32",
-  "#419dc4",
-  "#6aa34c",
-  "#a56446",
-  "#5969ae",
-  "#a94eb1",
-  "#47836c",
+  "#129585",
+  "#db7744",
+  "#5079df",
+  "#885fc7",
+  "#b95581",
+  "#278eaf",
+  "#c18a22",
+  "#628f46",
+  "#ad5845",
+  "#5966ae",
+  "#aa4db8",
+  "#38836b",
 ];
 export function modelColors(ids: string[]) {
   return new Map(
     [...new Set(ids)].map((id, i) => [
       id,
-      palette[i] ?? `hsl(${(i * 137.508) % 360} 56% ${46 + (i % 3) * 7}%)`,
+      palette[i] ?? `hsl(${(i * 137.508) % 360} 53% ${43 + (i % 3) * 6}%)`,
     ]),
   );
+}
+
+// Subtract the same tenths the user can see, with no hidden precision.
+const tenths = (score: number) => Math.round(score * 10);
+export const displayScore = (score: number) => tenths(score) / 10;
+export function pointGap(score: number, reference: number) {
+  return (tenths(score) - tenths(reference)) / 10;
+}
+export function difference(score: number, reference: number) {
+  const delta = pointGap(score, reference);
+  return delta === 0
+    ? "0"
+    : (delta > 0 ? "+" : "−") + Math.abs(delta).toFixed(1);
+}
+
+// Four equal intervals, with zero always on a tick. A 20-point minimum span
+// keeps small gaps small instead of stretching a near tie to fill the plot.
+export function axis(low: number, high: number) {
+  const positive = Math.max(0, high);
+  const negative = Math.max(0, -low);
+  const span = positive + negative;
+  let step = 5;
+  for (let magnitude = 1; ; magnitude *= 10) {
+    const fit = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]
+      .map((factor) => factor * magnitude)
+      .find(
+        (s) =>
+          s >= 5 &&
+          Number.isInteger(s) &&
+          Math.ceil(negative / s) + Math.ceil(positive / s) <= 4,
+      );
+    if (fit) {
+      step = fit;
+      break;
+    }
+  }
+  const below = span
+    ? Math.max(
+        Math.ceil(negative / step),
+        Math.min(
+          4 - Math.ceil(positive / step),
+          Math.round((4 * negative) / span),
+        ),
+      )
+    : 2;
+  const ticks = Array.from({ length: 5 }, (_, i) => (i - below) * step);
+  const position = (point: number) => ((point - ticks[0]) / (4 * step)) * 100;
+  return { ticks, position, zero: below * 25 };
 }
 
 export function comparison(items: Item[], kind: Kind, baseline = "") {
   const ranked = items
     .flatMap((item) => {
       const model = item[kind];
-      return model ? [{ item, score: model.score }] : [];
+      return model && Number.isFinite(model.score)
+        ? [{ item, score: displayScore(model.score), rank: model.rank }]
+        : [];
     })
-    .sort((a, b) => b.score - a.score);
-  const missing = items.filter((m) => !m[kind]);
+    .sort((a, b) => b.score - a.score || a.rank - b.rank);
+  const missing = items.filter((item) => !Number.isFinite(item[kind]?.score));
   const reference = baseline
     ? ranked.find((r) => r.item.id === baseline)?.score
     : ranked[0]?.score;
-  const min = ranked.at(-1)?.score ?? 0;
-  const max = ranked[0]?.score ?? 0;
-  // Fit four labelled intervals. Keep some height under the shortest column
-  // and avoid magnifying a near tie into a large visual difference.
-  const target = Math.max(20, (max - min) / 2.45);
-  const unit = 10 ** Math.floor(Math.log10(target));
-  const step =
-    [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]
-      .map((n) => n * unit)
-      .find((n) => n >= target) ?? 10 * unit;
-  const floor = Math.max(0, Math.floor(min / step - 0.5) * step);
-  const ticks = Array.from({ length: 5 }, (_, i) => floor + i * step);
-  const position = (x: number) => (100 * (x - floor)) / (4 * step);
-  return { ranked, missing, reference, position, ticks };
-}
-
-export function difference(score: number, reference: number) {
-  const delta = score - reference;
-  if (delta === 0) return "0";
-  if (Math.abs(delta) < 0.05) return "≈0";
-  return (delta > 0 ? "+" : "−") + Math.abs(delta).toFixed(1);
+  const raw = ranked.length < 2 || reference === undefined;
+  const points = (score: number) => (raw ? score : pointGap(score, reference));
+  const low = points(ranked.at(-1)?.score ?? 0);
+  const high = points(ranked[0]?.score ?? 0);
+  return { ranked, missing, reference, raw, points, ...axis(low, high) };
 }

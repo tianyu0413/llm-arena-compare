@@ -1,89 +1,40 @@
+import { Fragment, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
   ChevronDown,
   Ellipsis,
+  ExternalLink,
   Pin,
 } from "lucide-react";
-import { useState } from "react";
 import {
+  boardName,
   brands,
   columns,
   labels,
+  modelLabel,
   value,
+  type Boards,
+  type Column,
   type Item,
   type Lang,
-  type Column,
+  type Pair,
 } from "@/lib/watch";
-export function Identity({ m }: { m: Item }) {
-  const [name, icon] = brands[m.organization] ?? [m.organization];
-  return (
-    <span className="identity">
-      <span className="logo">
-        {icon ? (
-          <span
-            className={
-              icon === "kimi-color"
-                ? "kimi"
-                : icon.includes("color")
-                  ? ""
-                  : "mono"
-            }
-            style={{ backgroundImage: "url(/brands/" + icon + ".svg)" }}
-          />
-        ) : (
-          name[0].toUpperCase()
-        )}
-      </span>
-      <span>
-        <b>{m.name}</b>
-        <small>
-          {name}
-          {m.ambiguous
-            ? " · " +
-              (m.text ? "Text" : "WebDev") +
-              " #" +
-              (m.text ?? m.code)?.rank
-            : ""}
-        </small>
-      </span>
-    </span>
-  );
-}
-function Metric({ m, c }: { m: Item; c: Column }) {
-  const n = value(m, c);
-  if (n == null) return <span className="miss">—</span>;
-  if (typeof n === "string") return n;
-  const b = c[0] === "t" ? m.text : m.code;
-  if (c === "tr" || c === "wr") {
-    const d = b?.change;
-    return (
-      <span className="rank">
-        {n}
-        <span className={d ? (d > 0 ? "up" : "down") : "miss"}>
-          {d == null ? "—" : d === 0 ? "·" : (d > 0 ? "▲" : "▼") + Math.abs(d)}
-        </span>
-      </span>
-    );
-  }
-  if (c === "ts" || c === "ws")
-    return <span className="score">{Math.round(n)}</span>;
-  if (c === "context")
-    return (
-      <span title={n.toLocaleString("en-US")}>
-        {Intl.NumberFormat("en-US", {
-          notation: "compact",
-          maximumFractionDigits: 2,
-        }).format(n)}
-      </span>
-    );
-  if (c.startsWith("price")) return <span title={m.router}>${n}</span>;
-  return n.toLocaleString("en-US");
-}
+import { displayScore } from "@/lib/comparison";
+import { Identity } from "./Identity";
+import styles from "./WatchTable.module.css";
+
 type Props = {
   items: Item[];
   t: Lang;
+  boards: Boards;
+  pair: Pair;
+  colors: Map<string, string>;
+  baseline: string;
+  onBaseline: (id: string) => void;
+  highlight: string;
+  onHighlight: (id: string) => void;
   visible: readonly Column[];
   selected?: string[];
   select?: (ids: string[]) => void;
@@ -95,14 +46,195 @@ type Props = {
   reverse?: () => void;
   onSort?: (c: Column) => void;
 };
+
+const compactNumber = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumFractionDigits: 2,
+});
+const numeric = new Intl.NumberFormat("en-US");
+const toggle = (ids: string[], id: string) =>
+  ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+const price = (n: string | null) => (n === null ? "—" : "$" + n);
+const pairColumn: Partial<Record<Column, Column>> = {
+  tr: "ts",
+  ts: "tr",
+  wr: "ws",
+  ws: "wr",
+};
+
+// On narrow screens keep the active sort visible, then give each board a
+// column. A score and its rank can share the same cell.
+function narrowColumns(visible: readonly Column[], sort?: Column) {
+  const candidates: Column[] = [
+    ...(sort ? [sort] : []),
+    "ts",
+    "ws",
+    ...visible,
+  ];
+  const shown = new Set<Column>();
+  for (const c of candidates) {
+    if (visible.includes(c) && !shown.has(pairColumn[c] ?? c)) shown.add(c);
+    if (shown.size === 2) break;
+  }
+  return shown;
+}
+
+type MetricProps = Pick<Props, "t" | "pair" | "boards"> & {
+  m: Item;
+  c: Column;
+  exact?: boolean;
+};
+
+function Metric({ m, c, t, pair, boards, exact }: MetricProps) {
+  const n = value(m, c, pair);
+  if (n == null) return <span className={styles.missing}>—</span>;
+  if (c === "tr" || c === "wr") {
+    const k = pair[c === "tr" ? 0 : 1];
+    const d = m[k]?.change;
+    const previous = boards[k].previousDate;
+    const description =
+      d == null || !previous
+        ? t("无上期可比排名", "No comparable previous rank")
+        : t("与 " + previous + " 相比", "Since " + previous) +
+          " · " +
+          (d === 0
+            ? t("持平", "Unchanged")
+            : d > 0
+              ? t("上升 " + d + " 位", "Up " + d)
+              : t("下降 " + Math.abs(d) + " 位", "Down " + Math.abs(d)));
+    return (
+      <span className={styles.rank}>
+        #{n}
+        <span
+          className={d ? (d > 0 ? styles.up : styles.down) : styles.neutral}
+          title={description}
+          aria-label={description}
+        >
+          {d == null ? "—" : d === 0 ? "·" : (d > 0 ? "↑" : "↓") + Math.abs(d)}
+        </span>
+      </span>
+    );
+  }
+  if (c === "ts" || c === "ws")
+    return <span className={styles.score}>{displayScore(n).toFixed(1)}</span>;
+  if (c === "context")
+    return (
+      <span title={numeric.format(n) + " tokens"}>
+        {exact ? numeric.format(n) : compactNumber.format(n)}
+      </span>
+    );
+  if (c === "priceInput" || c === "priceOutput")
+    return <span title={m.router}>{price(m[c])}</span>;
+  return numeric.format(n);
+}
+
+type DetailProps = Pick<
+  Props,
+  "boards" | "pair" | "t" | "visible" | "baseline" | "onBaseline"
+> & {
+  m: Item;
+  comparable: boolean;
+};
+function Details({
+  boards,
+  pair,
+  t,
+  visible,
+  m,
+  baseline,
+  onBaseline,
+  comparable,
+}: DetailProps) {
+  const names = labels(t, pair);
+  return (
+    <div className={styles.detail}>
+      <div className={styles.meta}>
+        <b>{brands[m.organization]?.[0] ?? m.organization}</b>
+        {m.router && (
+          <a
+            href={"https://openrouter.ai/" + m.router}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {m.router}
+            <ExternalLink />
+          </a>
+        )}
+        {comparable && (
+          <button
+            type="button"
+            disabled={baseline === m.id}
+            onClick={() => onBaseline(m.id)}
+          >
+            {baseline === m.id
+              ? t("当前参照", "Current reference")
+              : t("设为参照", "Set as reference")}
+          </button>
+        )}
+      </div>
+      <dl className={styles.metrics}>
+        {columns.map((c) => (
+          <div key={c} data-shown={visible.includes(c) && c !== "context"}>
+            <dt>{names[c]}</dt>
+            <dd>
+              <Metric {...{ m, c, t, pair, boards }} exact />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {!!m.priceTiers?.length && (
+        <div className={styles.tiers}>
+          <b>
+            {t(
+              "分档价格 · 美元 / 百万 Token",
+              "Tiered pricing · USD per million tokens",
+            )}
+          </b>
+          {[
+            {
+              minPromptTokens: 0,
+              priceInput: m.priceInput,
+              priceOutput: m.priceOutput,
+            },
+            ...m.priceTiers,
+          ].map((tier) => (
+            <span key={tier.minPromptTokens}>
+              <span>
+                {tier.minPromptTokens
+                  ? t("输入 ≥ ", "Prompt ≥ ") +
+                    numeric.format(tier.minPromptTokens) +
+                    t(" Token", " tokens")
+                  : t("基础价格", "Base price")}
+              </span>
+              <span>
+                {names.priceInput} {price(tier.priceInput)}
+              </span>
+              <span>
+                {names.priceOutput} {price(tier.priceOutput)}
+              </span>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function WatchTable({
   items,
   t,
+  boards,
+  pair,
+  colors,
   visible,
   selected = [],
   select,
   manage,
   pins,
+  baseline,
+  onBaseline,
+  highlight,
+  onHighlight,
   sort,
   direction,
   onSort,
@@ -110,177 +242,263 @@ export function WatchTable({
   reverse,
 }: Props) {
   const [expanded, setExpanded] = useState<string[]>([]);
-  const names = labels(t);
-  const all = items.length === selected.length;
-  const toggle = (ids: string[], id: string) =>
-    ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+  const names = labels(t, pair);
+  const narrow = narrowColumns(visible, sort);
+  const checked = new Set(selected);
+  const all = items.length > 0 && items.every((m) => checked.has(m.id));
+  const focused = checked.size >= 2;
+  const group = focused ? items.filter((m) => checked.has(m.id)) : items;
+  const best = pair.map((k) => {
+    const scores = group.flatMap((m) =>
+      m[k] ? [displayScore(m[k].score)] : [],
+    );
+    return scores.length < 2 ? null : Math.max(...scores);
+  });
+  const SortArrow = direction === 1 ? ArrowUp : ArrowDown;
   return (
-    <div className="sheet">
-      <table>
-        <thead>
-          <tr>
-            {select && (
-              <th className="check">
-                <input
-                  aria-label={t("全选", "Select all")}
-                  type="checkbox"
-                  checked={all}
-                  ref={(el) => {
-                    if (el) el.indeterminate = !all && selected.length > 0;
-                  }}
-                  onChange={() => select(all ? [] : items.map((m) => m.id))}
-                />
+    <div className={styles.sheet + " sheet"}>
+      <div className={styles.scroller}>
+        <table aria-label={t("模型明细", "Model details")}>
+          <thead>
+            <tr>
+              {select && (
+                <th className={styles.check} scope="col">
+                  <label>
+                    <input
+                      aria-label={t("全选", "Select all")}
+                      type="checkbox"
+                      checked={all}
+                      ref={(node) => {
+                        if (node) node.indeterminate = !all && checked.size > 0;
+                      }}
+                      onChange={() => select(all ? [] : items.map((m) => m.id))}
+                    />
+                  </label>
+                </th>
+              )}
+              <th className={styles.model} scope="col">
+                <span className={onSort ? styles.full : ""}>
+                  {t("模型", "Model")}
+                </span>
+                {onSort && (
+                  <span className={styles.mobileSort}>
+                    <label>
+                      {t("排序", "Sort")}
+                      <ChevronDown />
+                      <select
+                        value={sort ?? ""}
+                        aria-label={t("排序", "Sort")}
+                        onChange={(e) =>
+                          e.target.value
+                            ? onSort(e.target.value as Column)
+                            : reset?.()
+                        }
+                      >
+                        <option value="">
+                          {t("手动排序", "Manual order")}
+                        </option>
+                        {visible.map((c) => (
+                          <option key={c} value={c}>
+                            {names[c]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {sort && reverse && (
+                      <button
+                        type="button"
+                        aria-label={t("反转排序", "Reverse sort")}
+                        onClick={reverse}
+                      >
+                        <SortArrow />
+                      </button>
+                    )}
+                  </span>
+                )}
               </th>
-            )}
-            <th className="model">
-              {t("模型", "Model")}
-              {onSort && (
-                <span className="mobile-sort">
-                  <select
-                    aria-label={t("排序", "Sort")}
-                    value={sort ?? ""}
-                    onChange={(e) =>
-                      e.target.value
-                        ? onSort(e.target.value as Column)
-                        : reset?.()
+              {visible.map((c) => {
+                const active = sort === c;
+                const Icon = active ? SortArrow : ArrowUpDown;
+                const label = pairColumn[c]
+                  ? boardName(t, pair[c[0] === "t" ? 0 : 1])
+                  : names[c];
+                const text = (
+                  <>
+                    <span className={styles.full}>{names[c]}</span>
+                    <span className={styles.short}>{label}</span>
+                  </>
+                );
+                return (
+                  <th
+                    scope="col"
+                    key={c}
+                    data-narrow={narrow.has(c)}
+                    data-column={c}
+                    aria-sort={
+                      active
+                        ? direction === 1
+                          ? "ascending"
+                          : "descending"
+                        : undefined
                     }
                   >
-                    <option value="">{t("手动排序", "Manual order")}</option>
-                    {visible.map((c) => (
-                      <option key={c} value={c}>
-                        {names[c]}
-                      </option>
-                    ))}
-                  </select>
-                  {sort && (
-                    <button
-                      aria-label={t("反转排序", "Reverse sort")}
-                      onClick={reverse}
-                    >
-                      {direction === 1 ? <ArrowUp /> : <ArrowDown />}
-                    </button>
-                  )}
-                </span>
-              )}
-            </th>
-            {visible.map((c) => (
-              <th
-                key={c}
-                aria-sort={
-                  sort === c
-                    ? direction === 1
-                      ? "ascending"
-                      : "descending"
-                    : undefined
-                }
-              >
-                {onSort ? (
-                  <button
-                    onClick={() => onSort(c)}
-                    className={sort === c ? "accent" : ""}
-                  >
-                    {names[c]}
-                    {sort !== c ? (
-                      <ArrowUpDown />
-                    ) : direction === 1 ? (
-                      <ArrowUp />
+                    {onSort ? (
+                      <button
+                        type="button"
+                        className={styles.sort}
+                        aria-label={names[c]}
+                        onClick={() => onSort(c)}
+                      >
+                        {text}
+                        <Icon />
+                      </button>
                     ) : (
-                      <ArrowDown />
+                      text
                     )}
-                  </button>
-                ) : (
-                  names[c]
-                )}
-              </th>
-            ))}
-            {manage && <th className="actions" />}
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((m) => {
-            const open = expanded.includes(m.id);
-            return (
-              <tr
-                key={m.id}
-                className={selected.includes(m.id) ? "selected" : ""}
-              >
-                {select && (
-                  <td className="check">
-                    <input
-                      type="checkbox"
-                      aria-label={m.name}
-                      checked={selected.includes(m.id)}
-                      onChange={() => select(toggle(selected, m.id))}
-                    />
-                  </td>
-                )}
-                <td className="model">
-                  <button
-                    className="row-name"
-                    aria-expanded={open}
-                    onClick={() => setExpanded(toggle(expanded, m.id))}
+                  </th>
+                );
+              })}
+              {manage && (
+                <th
+                  scope="col"
+                  className={styles.actions}
+                  aria-label={t("管理", "Manage")}
+                />
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((m) => {
+              const open = expanded.includes(m.id),
+                name = modelLabel(m, t),
+                status = checked.has(m.id);
+              const canCompare =
+                (!focused || status) &&
+                group.length > 1 &&
+                pair.some((k) => m[k]);
+              const toggleRow = () => setExpanded(toggle(expanded, m.id));
+              const shared = { boards, pair, t, m };
+              return (
+                <Fragment key={m.id}>
+                  <tr
+                    data-id={m.id}
+                    data-active={highlight === m.id}
+                    data-selected={status}
+                    onMouseEnter={() => onHighlight(m.id)}
+                    onMouseLeave={() => onHighlight("")}
+                    onFocus={() => onHighlight(m.id)}
+                    onBlur={() => onHighlight("")}
                   >
-                    <Identity m={m} />
-                    {pins?.includes(m.id) && <Pin size={14} />}
-                    <ChevronDown className="expand" />
-                  </button>
-                  <div className="mobilemetrics">
-                    {(open
-                      ? visible
-                      : visible
-                          .filter((c): boolean => c === "tr" || c === "wr")
-                          .concat(
-                            visible.filter((c) => c !== "tr" && c !== "wr"),
-                          )
-                          .slice(0, 2)
-                    ).map((c) => (
-                      <span key={c}>
-                        <small>{names[c]}</small>
-                        <Metric m={m} c={c} />
-                      </span>
-                    ))}
-                  </div>
-                  {open && (
-                    <div className="detail">
-                      {columns
-                        .filter((c) => !visible.includes(c))
-                        .map((c) => (
-                          <span key={c}>
-                            {names[c]} <Metric m={m} c={c} />
-                          </span>
-                        ))}
-                      {m.router && (
-                        <a
-                          href={"https://openrouter.ai/" + m.router}
-                          target="_blank"
-                          rel="noreferrer"
+                    {select && (
+                      <td className={styles.check}>
+                        <label>
+                          <input
+                            type="checkbox"
+                            aria-label={name}
+                            checked={status}
+                            onChange={() => select(toggle(selected, m.id))}
+                          />
+                        </label>
+                      </td>
+                    )}
+                    <th scope="row" className={styles.model}>
+                      <button
+                        type="button"
+                        className={styles.name}
+                        aria-expanded={open}
+                        onClick={toggleRow}
+                      >
+                        <i style={{ backgroundColor: colors.get(m.id) }} />
+                        <Identity m={m} t={t} compact />
+                        {pins?.includes(m.id) && (
+                          <Pin
+                            className={styles.pin}
+                            aria-label={t("已置顶", "Pinned")}
+                          />
+                        )}
+                        <ChevronDown className={styles.expand} />
+                      </button>
+                    </th>
+                    {visible.map((c) => {
+                      const slot = c === "ts" ? 0 : c === "ws" ? 1 : null;
+                      const primary = slot === null ? null : m[pair[slot]];
+                      const leading = !!(
+                        primary &&
+                        slot !== null &&
+                        (status || !focused) &&
+                        displayScore(primary.score) === best[slot]
+                      );
+                      const second = pairColumn[c];
+                      const tiered =
+                        (c === "priceInput" || c === "priceOutput") &&
+                        !!m.priceTiers?.length;
+                      const metric = <Metric {...shared} c={c} />;
+                      return (
+                        <td
+                          key={c}
+                          data-narrow={narrow.has(c)}
+                          data-column={c}
+                          data-leading={leading}
                         >
-                          {m.router}
-                        </a>
-                      )}
-                    </div>
+                          {tiered ? (
+                            <button
+                              type="button"
+                              className={styles.price}
+                              onClick={toggleRow}
+                              aria-expanded={open}
+                              title={t("查看分档价格", "Show tiered pricing")}
+                            >
+                              {metric}
+                            </button>
+                          ) : (
+                            metric
+                          )}
+                          {second && visible.includes(second) && (
+                            <span className={styles.secondary}>
+                              <Metric {...shared} c={second} />
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })}
+                    {manage && (
+                      <td className={styles.actions}>
+                        <button
+                          type="button"
+                          aria-haspopup="dialog"
+                          aria-label={t("管理 ", "Manage ") + name}
+                          onClick={() => manage(m)}
+                        >
+                          <Ellipsis />
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                  {open && (
+                    <tr>
+                      <td
+                        className={styles.expanded}
+                        colSpan={
+                          visible.length +
+                          1 +
+                          Number(!!manage) +
+                          Number(!!select)
+                        }
+                      >
+                        <Details
+                          {...shared}
+                          {...{ visible, baseline, onBaseline }}
+                          comparable={canCompare}
+                        />
+                      </td>
+                    </tr>
                   )}
-                </td>
-                {visible.map((c) => (
-                  <td key={c}>
-                    <Metric m={m} c={c} />
-                  </td>
-                ))}
-                {manage && (
-                  <td className="actions">
-                    <button
-                      aria-label={t("管理 ", "Manage ") + m.name}
-                      onClick={() => manage(m)}
-                    >
-                      <Ellipsis />
-                    </button>
-                  </td>
-                )}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

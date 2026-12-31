@@ -1,224 +1,304 @@
-import { useState } from "react";
-import { CodeXml, MessageSquareText, Trophy } from "lucide-react";
-import type { Kind } from "@/lib/arena";
-import type { Item, Lang } from "@/lib/watch";
-import { brands } from "@/lib/watch";
-import { comparison, difference } from "@/lib/comparison";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { comparison, difference, pointGap } from "@/lib/comparison";
+import {
+  boardTitle,
+  modelLabel,
+  type Boards,
+  type Item,
+  type Lang,
+  type Pair,
+} from "@/lib/watch";
 import styles from "./ScoreComparison.module.css";
 
 type Props = {
   items: Item[];
   t: Lang;
+  boards: Boards;
+  pair: Pair;
   colors: Map<string, string>;
+  baseline: string;
+  onBaseline: (id: string) => void;
+  highlight: string;
+  onHighlight: (id: string) => void;
+  onBoard?: (slot: 0 | 1) => void;
   expanded?: boolean;
 };
-function modelLabel(m: Item) {
-  return m.name + (m.ambiguous ? " #" + (m.text ?? m.code)?.rank : "");
+
+// Scroll the plot, leaving the axis and the board summary fixed.
+function useChartScroll(hasRows: boolean) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  useEffect(() => {
+    const node = viewport.current;
+    if (!node || !hasRows) return;
+    const inspect = () => {
+      const left = node.scrollLeft > 1;
+      const right = node.scrollWidth - node.clientWidth - node.scrollLeft > 1;
+      setEdges((prev) =>
+        prev.left === left && prev.right === right ? prev : { left, right },
+      );
+    };
+    const observer = new ResizeObserver(inspect);
+    observer.observe(node);
+    if (node.firstElementChild) observer.observe(node.firstElementChild);
+    node.addEventListener("scroll", inspect);
+    return () => {
+      observer.disconnect();
+      node.removeEventListener("scroll", inspect);
+    };
+  }, [hasRows]);
+  function move(direction: number) {
+    const node = viewport.current;
+    if (node) node.scrollBy({ left: direction * node.clientWidth * 0.82 });
+  }
+  return { viewport, edges, move };
 }
 
 function Chart({
   items,
   t,
+  boards,
   colors,
-  kind,
+  pair,
+  slot,
   baseline,
+  onBaseline,
   highlight,
-  setHighlight,
-}: Props & {
-  kind: Kind;
-  baseline: string;
-  highlight: string;
-  setHighlight: (id: string) => void;
-}) {
-  const { ranked, missing, reference, position, ticks } = comparison(
-    items,
-    kind,
-    baseline,
-  );
-  const text = kind === "text";
-  const title = text ? t("文本", "Text") : t("WebDev · 网页开发", "WebDev");
-  const Icon = text ? MessageSquareText : CodeXml;
+  onHighlight,
+  onBoard,
+}: Props & { slot: 0 | 1 }) {
+  const kind = pair[slot];
+  const { ranked, missing, reference, raw, points, ticks, position, zero } =
+    comparison(items, kind, baseline);
+  const title = boardTitle(t, kind);
+  const { viewport, edges, move } = useChartScroll(ranked.length > 0);
   const top = ranked[0];
-  const lead = ranked.length > 1 ? top.score - ranked[1].score : null;
-  const summary =
-    lead === null
-      ? ""
-      : lead < 0.05
-        ? t("前两名分数接近", "Top two nearly tied")
-        : t(
-            "领先第二名 " + lead.toFixed(1) + " 分",
-            "Leads by " + lead.toFixed(1) + " pts",
-          );
+  const gap = ranked.length > 1 ? pointGap(top.score, ranked[1].score) : null;
+  const tied = gap === 0;
+  const tiedCount = tied
+    ? ranked.filter((m) => m.score === top.score).length
+    : 1;
+  const active = highlight && ranked.some((m) => m.item.id === highlight);
+  const winner = !top ? "" : modelLabel(top.item, t);
+  const labels = missing.map((m) => modelLabel(m, t)).join(t("、", ", "));
+  const rawReason =
+    reference === undefined
+      ? t("参照模型未上榜，仅显示原分", "No reference score · raw scores")
+      : t("仅有一项成绩，显示原分", "One result · raw score");
   return (
-    <figure className={styles.card} data-board={kind} aria-label={title}>
+    <figure
+      className={styles.chart}
+      data-board={kind}
+      data-mode={raw ? "score" : "gap"}
+      aria-label={title}
+    >
       <figcaption>
-        <Icon />
-        {title}
-        {summary && (
-          <span>
-            <Trophy />
-            {summary}
+        {onBoard ? (
+          <button
+            type="button"
+            className={styles.title}
+            aria-haspopup="dialog"
+            onClick={() => onBoard(slot)}
+          >
+            {title}
+            <ChevronDown />
+          </button>
+        ) : (
+          <b className={styles.title}>{title}</b>
+        )}
+        <time dateTime={boards[kind].date}>{boards[kind].date}</time>
+        {top && (edges.left || edges.right) && (
+          <span className={styles.controls}>
+            <button
+              type="button"
+              disabled={!edges.left}
+              aria-label={t("查看前面的模型", "Previous models")}
+              onClick={() => move(-1)}
+            >
+              <ChevronLeft />
+            </button>
+            <button
+              type="button"
+              disabled={!edges.right}
+              aria-label={t("查看更多模型", "More models")}
+              onClick={() => move(1)}
+            >
+              <ChevronRight />
+            </button>
           </span>
         )}
       </figcaption>
-      {ranked.length > 0 && (
-        <div className={styles.chart}>
-          <div className={styles.scale} aria-hidden="true">
-            {ticks.map((tick, i) => (
-              <span key={tick} style={{ bottom: i * 25 + "%" }}>
-                {tick}
-              </span>
-            ))}
-          </div>
-          <div className={styles.scroll}>
-            <div
-              className={styles.columns}
-              style={{
-                gridTemplateColumns:
-                  "repeat(" + ranked.length + ",minmax(var(--slot),1fr))",
-              }}
-            >
-              {ranked.map(({ item, score }) => {
-                const mark = baseline
-                  ? item.id === baseline
-                  : score === top.score;
-                const gap =
-                  reference === undefined ? "—" : difference(score, reference);
-                const name = modelLabel(item);
-                const icon = brands[item.organization]?.[1];
-                const badge = mark
-                  ? baseline
-                    ? t("基准", "Base")
-                    : t("最高", "Top")
-                  : gap;
-                return (
-                  <div
-                    key={item.id}
-                    className={styles.column}
-                    data-model={item.id}
-                    data-muted={highlight !== "" && highlight !== item.id}
-                    onMouseEnter={() => setHighlight(item.id)}
-                    onMouseLeave={() => setHighlight("")}
-                    onFocus={() => setHighlight(item.id)}
-                    onBlur={() => setHighlight("")}
-                    tabIndex={0}
-                    aria-label={name + " · " + score.toFixed(1) + " · " + badge}
-                    title={name + " · " + score.toFixed(1)}
-                  >
-                    <div className={styles.plot}>
-                      <div
-                        className={styles.bar}
-                        style={{
-                          height: position(score) + "%",
-                          backgroundColor: colors.get(item.id),
-                        }}
-                      >
-                        <div className={styles.value}>
-                          <b>{score.toFixed(1)}</b>
-                          {ranked.length > 1 && (
-                            <span className={mark ? styles.best : undefined}>
-                              {badge}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                    <div className={styles.name}>{name}</div>
-                    <div className={styles.symbol} aria-hidden="true">
-                      {icon ? (
-                        <span
-                          style={{
-                            backgroundImage: "url(/brands/" + icon + ".svg)",
-                          }}
-                        />
-                      ) : (
-                        name[0]
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-      {ranked.length === 0 ? (
-        <p>{t("所选模型暂无此榜数据", "No scores on this board")}</p>
+      {!top ? (
+        <p className={styles.empty}>
+          {t("本组模型暂无此榜数据", "No results on this board")}
+        </p>
       ) : (
         <>
-          {reference === undefined && (
-            <p>
-              {t(
-                "基准模型未上榜，无法计算分差。",
-                "Baseline unavailable on this board.",
-              )}
-            </p>
-          )}
-          {missing.length > 0 && (
-            <p>
-              {t("未上榜 · ", "Unranked · ")}
-              {missing.map(modelLabel).join(t("、", ", "))}
-            </p>
-          )}
+          <div className={styles.summary}>
+            {raw ? (
+              <span>{rawReason}</span>
+            ) : tied ? (
+              <span>
+                {t(
+                  tiedCount + " 个模型并列组内最高分",
+                  tiedCount + " tied for top score",
+                )}
+              </span>
+            ) : (
+              <span className={styles.winner}>
+                <i style={{ backgroundColor: colors.get(top.item.id) }} />
+                <b>{winner}</b>
+                {t("组内最高", "Top in group")}
+              </span>
+            )}
+            {gap !== null && !tied && (
+              <span className={styles.lead}>
+                {t(
+                  "前两名相差 " + gap.toFixed(1) + " 分",
+                  "Top two · " + gap.toFixed(1) + " pts apart",
+                )}
+              </span>
+            )}
+            {tied && <b>{top.score.toFixed(1)}</b>}
+          </div>
+          <div
+            className={styles.frame}
+            data-down={zero !== 0}
+            data-long={ranked.some((m) => modelLabel(m.item, t).length > 25)}
+          >
+            <div className={styles.scale} aria-hidden="true">
+              {ticks.map((tick, i) => (
+                <span
+                  key={tick}
+                  style={{ bottom: i * 25 + "%" }}
+                  data-origin={tick === 0}
+                >
+                  {tick > 0 && !raw ? "+" : tick < 0 ? "−" : ""}
+                  {Math.abs(tick)}
+                </span>
+              ))}
+            </div>
+            <div ref={viewport} className={styles.viewport}>
+              <div
+                className={styles.columns}
+                style={{
+                  minWidth: `calc(${ranked.length} * var(--slot))`,
+                  gridTemplateColumns: `repeat(${ranked.length},minmax(0,1fr))`,
+                }}
+              >
+                {ranked.map(({ item, score, rank }) => {
+                  const model = modelLabel(item, t);
+                  const color = colors.get(item.id);
+                  const point = points(score);
+                  const y = position(point);
+                  const isReference = baseline === item.id;
+                  const delta =
+                    reference === undefined ? "" : difference(score, reference);
+                  const label = raw
+                    ? score.toFixed(1)
+                    : isReference
+                      ? t("参照", "Ref")
+                      : !baseline && point === 0
+                        ? t("最高", "Top")
+                        : delta;
+                  const description = [
+                    model,
+                    "#" + rank,
+                    score.toFixed(1),
+                    !raw && label,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
+                  return (
+                    <button
+                      type="button"
+                      key={item.id}
+                      className={styles.column}
+                      data-model={item.id}
+                      data-muted={!!active && item.id !== highlight}
+                      data-active={item.id === highlight}
+                      data-reference={isReference}
+                      aria-pressed={isReference}
+                      onClick={() => onBaseline(item.id)}
+                      onMouseEnter={() => onHighlight(item.id)}
+                      onMouseLeave={() => onHighlight("")}
+                      onFocus={() => onHighlight(item.id)}
+                      onBlur={() => onHighlight("")}
+                      title={description}
+                      aria-label={
+                        description + t("，设为参照", " · Use as reference")
+                      }
+                    >
+                      <span className={styles.plot}>
+                        <span
+                          className={styles.bar}
+                          data-direction={
+                            point < 0
+                              ? "negative"
+                              : point > 0
+                                ? "positive"
+                                : "zero"
+                          }
+                          style={{
+                            bottom: Math.min(y, zero) + "%",
+                            height: Math.abs(y - zero) + "%",
+                            backgroundColor: color,
+                          }}
+                        >
+                          <b className={styles.label}>{label}</b>
+                        </span>
+                        <span
+                          className={styles.origin}
+                          style={{ bottom: zero + "%" }}
+                        />
+                      </span>
+                      <span className={styles.caption}>
+                        <span className={styles.score}>
+                          {!raw && <b>{score.toFixed(1)}</b>}
+                          <span className={raw ? "" : styles.wideRank}>
+                            #{rank}
+                          </span>
+                        </span>
+                        <span>{model}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+          {missing.length > 0 &&
+            (missing.length > 2 ? (
+              <details className={styles.missing}>
+                <summary>
+                  {t(
+                    "未上榜 · " + missing.length,
+                    "Unranked · " + missing.length,
+                  )}
+                </summary>
+                {labels}
+              </details>
+            ) : (
+              <p className={styles.missing}>
+                {t("未上榜 · ", "Unranked · ")}
+                {labels}
+              </p>
+            ))}
         </>
       )}
     </figure>
   );
 }
+
 export function ScoreComparison(props: Props) {
-  const { items, t, expanded } = props;
-  const [baseline, setBaseline] = useState("");
-  const [highlight, setHighlight] = useState("");
   return (
-    <div className={styles.comparison} data-compact={items.length > 5}>
-      {expanded && items.length > 1 && (
-        <label>
-          {t("分差基准", "Compare with")}
-          <select
-            value={baseline}
-            onChange={(e) => setBaseline(e.target.value)}
-          >
-            <option value="">
-              {t("各榜所选最高分", "Highest selected score")}
-            </option>
-            {items.map((m) => (
-              <option key={m.id} value={m.id}>
-                {modelLabel(m)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+    <div className={styles.comparison}>
       <div className={styles.grid}>
-        {(["text", "code"] as const).map((kind) => (
-          <Chart
-            key={kind}
-            {...props}
-            kind={kind}
-            baseline={baseline}
-            highlight={
-              items.some((item) => item.id === highlight && item[kind])
-                ? highlight
-                : ""
-            }
-            setHighlight={setHighlight}
-          />
+        {([0, 1] as const).map((slot) => (
+          <Chart key={slot + "-" + props.pair[slot]} {...props} slot={slot} />
         ))}
       </div>
-      {items.length > 5 && (
-        <div className={styles.keyList}>
-          {items.map((item) => (
-            <button
-              key={item.id}
-              onClick={() => setHighlight(highlight === item.id ? "" : item.id)}
-              aria-pressed={highlight === item.id}
-            >
-              <span style={{ backgroundColor: props.colors.get(item.id) }} />
-              {modelLabel(item)}
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

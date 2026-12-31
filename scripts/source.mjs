@@ -1,86 +1,147 @@
+import sources from "../data/boards.json" with { type: "json" };
+
 export const dataset = "lmarena-ai/leaderboard-dataset";
-export async function read(url) {
-  for (let i = 0; ; i++) {
+export const routerUrl = "https://openrouter.ai/api/v1/models";
+
+export async function read(
+  url,
+  { request = fetch, timeout = 30000, attempts = 3, revision = false } = {},
+) {
+  for (let i = 1; ; i++) {
     try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(90000) });
+      const r = await request(url, { signal: AbortSignal.timeout(timeout) });
       if (!r.ok) throw Error(String(r.status));
-      return await r.json();
+      const data = await r.json();
+      return revision
+        ? { ...data, revision: r.headers.get("x-revision") }
+        : data;
     } catch (e) {
-      if (i === 2) throw e;
+      if (i >= attempts) throw e;
       console.warn("retry", url, e.message);
-      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await new Promise((resolve) => setTimeout(resolve, 1200 * i));
     }
   }
 }
+
 export function query(config, params) {
   return read(
     "https://datasets-server.huggingface.co/filter?" +
       new URLSearchParams({ dataset, config, ...params }),
+    { revision: true },
   );
 }
-const overall = "\"category\"='overall'";
-export async function pages(config, date = null, get = query) {
+
+// Pin the entire run, including historical pages, to one version of the dataset.
+// A revision mismatch must never be treated as a recoverable history timeout.
+class RevisionError extends Error {}
+export function consistentSource(get = query) {
+  let revision;
+  return async (config, params) => {
+    const page = await get(config, params);
+    revision ??= page.revision;
+    if (!/^[0-9a-f]{40}$/.test(revision) || page.revision !== revision)
+      throw new RevisionError("Missing or changed Hugging Face revision");
+    return page;
+  };
+}
+
+function validDate(date) {
+  return (
+    typeof date === "string" &&
+    /^\d{4}-\d\d-\d\d$/.test(date) &&
+    Date.parse(date) <= Date.now() &&
+    new Date(date).toISOString().slice(0, 10) === date
+  );
+}
+
+const where = (category) => '"category"=\'' + category + "'";
+export async function pages(
+  config,
+  date = null,
+  get = query,
+  category = "overall",
+) {
   const rows = [],
     indices = new Set();
   let total,
-    published = date;
+    published = date,
+    revision;
   do {
     const result = await get(config, {
       split: date ? "full" : "latest",
       where:
-        overall +
+        where(category) +
         (date ? ' AND "leaderboard_publish_date"=\'' + date + "'" : ""),
       length: 100,
       offset: rows.length,
     });
+    if (!rows.length) revision = result.revision;
+    if (result.revision !== revision)
+      throw new RevisionError("Revision changed during pagination");
     total ??= result.num_rows_total;
     if (
       !Number.isSafeInteger(total) ||
       total < 1 ||
       result.num_rows_total !== total ||
       result.partial ||
+      !Array.isArray(result.rows) ||
       result.rows.length !== Math.min(total - rows.length, 100)
     )
-      throw Error("Incomplete " + config);
+      throw Error("Incomplete " + config + "/" + category);
     for (const { row: x, row_idx, truncated_cells } of result.rows) {
       published ??= x.leaderboard_publish_date;
       if (
-        !Number.isInteger(row_idx) ||
+        !Number.isSafeInteger(row_idx) ||
+        row_idx < 0 ||
         indices.has(row_idx) ||
         truncated_cells?.length ||
-        x.category !== "overall" ||
+        x.category !== category ||
         x.leaderboard_publish_date !== published ||
-        !/^\d{4}-\d\d-\d\d$/.test(published) ||
-        new Date(published).toISOString().slice(0, 10) !== published ||
-        Date.parse(published) > Date.now() ||
+        !validDate(published) ||
         !x.model_name?.trim() ||
         !x.organization?.trim() ||
-        !Number.isInteger(x.rank) ||
+        !Number.isSafeInteger(x.rank) ||
         x.rank < 1 ||
+        x.rank > total ||
         ![x.rating, x.rating_lower, x.rating_upper].every(Number.isFinite) ||
         x.rating_lower > x.rating ||
         x.rating_upper < x.rating ||
-        !Number.isInteger(x.vote_count) ||
-        x.vote_count < 0
+        (x.vote_count !== null &&
+          (!Number.isSafeInteger(x.vote_count) || x.vote_count < 0))
       )
-        throw Error("Invalid " + config + " row " + JSON.stringify(x));
+        throw Error("Invalid " + config + "/" + category + " row " + row_idx);
       indices.add(row_idx);
       rows.push(x);
     }
   } while (rows.length < total);
-  return { date: published, rows };
+  return { date: published, rows, revision };
 }
-export async function previous(config, date) {
-  const r = await query(config, {
+
+export async function previous(
+  config,
+  date,
+  get = query,
+  category = "overall",
+) {
+  const r = await get(config, {
     split: "full",
-    where: overall + ' AND "leaderboard_publish_date"<\'' + date + "'",
+    where: where(category) + ' AND "leaderboard_publish_date"<\'' + date + "'",
     orderby: '"leaderboard_publish_date" DESC',
     length: 1,
   });
-  const prior = r.rows[0]?.row.leaderboard_publish_date;
-  if (r.partial || !prior || prior >= date) throw Error("No prior release");
-  return pages(config, prior);
+  const first = r.rows[0];
+  const prior = first?.row.leaderboard_publish_date;
+  if (
+    r.partial ||
+    first?.truncated_cells?.length ||
+    first?.row.category !== category ||
+    !validDate(prior) ||
+    prior >= date
+  )
+    throw Error("No complete prior release");
+  return pages(config, prior, get, category);
 }
+
 const vendors = {
   alibaba: "qwen",
   moonshot: "moonshotai",
@@ -88,56 +149,99 @@ const vendors = {
   xai: "x-ai",
   mistral: "mistralai",
 };
+
 function perMillion(raw) {
   if (typeof raw !== "string" || !/^\d+(\.\d+)?(e-?\d+)?$/i.test(raw))
     return null;
   const value = Number(raw) * 1e6;
   return Number.isFinite(value) && value > 0
-    ? Number(value.toPrecision(10))
+    ? String(Number(value.toPrecision(10)))
     : null;
 }
+
+function tiers(overrides) {
+  if (!Array.isArray(overrides)) return [];
+  const candidates = overrides.filter(
+    (x) =>
+      Number.isSafeInteger(x?.min_prompt_tokens) &&
+      x.min_prompt_tokens > 0 &&
+      !Object.keys(x).some((k) => k.startsWith("utc_")),
+  );
+  return candidates
+    .flatMap((x) => {
+      const minPromptTokens = x.min_prompt_tokens;
+      if (
+        candidates.filter((t) => t.min_prompt_tokens === minPromptTokens)
+          .length !== 1
+      )
+        return [];
+      const priceInput = perMillion(x.prompt),
+        priceOutput = perMillion(x.completion);
+      return priceInput || priceOutput
+        ? [{ minPromptTokens, priceInput, priceOutput }]
+        : [];
+    })
+    .sort((a, b) => a.minPromptTokens - b.minPromptTokens);
+}
+
 export function reference(row, models) {
   const org = row.organization.toLowerCase(),
     name = row.model_name.toLowerCase().replaceAll(" ", "-");
   const id = (vendors[org] ?? org) + "/" + name;
-  const matches = models.filter(
-    (m) => m.id === id && !/[:~]|\b(batch|free)\b/i.test(id),
-  );
+  if (/[:~]|\b(batch|free|latest)\b/i.test(id)) return {};
+  const matches = models.filter((m) => m.id === id);
   if (matches.length !== 1) return {};
   const model = matches[0];
-  const input = perMillion(model.pricing?.prompt),
-    output = perMillion(model.pricing?.completion);
+  if (
+    model.architecture?.output_modalities &&
+    !model.architecture.output_modalities.includes("text")
+  )
+    return {};
+  if (
+    model.alias_target ||
+    (model.expiration_date && Date.parse(model.expiration_date) <= Date.now())
+  )
+    return {};
+  const priceTiers = tiers(model.pricing?.overrides);
   return {
     router: id,
-    priceInput: input === null ? null : String(input),
-    priceOutput: output === null ? null : String(output),
+    priceInput: perMillion(model.pricing?.prompt),
+    priceOutput: perMillion(model.pricing?.completion),
     context:
-      Number.isInteger(model.context_length) && model.context_length > 0
+      Number.isSafeInteger(model.context_length) && model.context_length > 0
         ? String(model.context_length)
         : null,
+    ...(priceTiers.length ? { priceTiers } : {}),
   };
 }
+
 const key = (x) =>
   [x.organization, x.model_name]
     .map((s) => encodeURIComponent(s.trim().toLowerCase()))
     .join("/");
-function groups(rows) {
-  return Map.groupBy(rows, key);
-}
-export function build(kind, current, prior, prices) {
-  const now = groups(current.rows),
-    old = groups(prior?.rows ?? []);
+
+export function build(
+  kind,
+  current,
+  prior,
+  prices,
+  historySource = prior ? "full" : null,
+) {
+  const now = Map.groupBy(current.rows, key),
+    old = Map.groupBy(prior?.rows ?? [], key);
   const models = current.rows.map((x, i) => {
     const base = key(x),
       ambiguous = now.get(base).length > 1;
     const previousRows = old.get(base);
     const last =
-      !ambiguous && previousRows?.length === 1 ? previousRows[0].rank : null;
+      !ambiguous && previousRows?.length === 1 && !previousRows[0].ambiguous
+        ? previousRows[0].rank
+        : null;
     return {
       id: ambiguous ? base + "/" + kind + "/" + current.date + "/" + i : base,
       name: x.model_name,
       organization: x.organization,
-      license: x.license,
+      license: x.license ?? "",
       rank: x.rank,
       score: x.rating,
       ci: x.rating_lower.toFixed(1) + "–" + x.rating_upper.toFixed(1),
@@ -149,8 +253,15 @@ export function build(kind, current, prior, prices) {
       ...(ambiguous ? { ambiguous } : reference(x, prices)),
     };
   });
-  return { date: current.date, previousDate: prior?.date ?? null, models };
+  return {
+    date: current.date,
+    previousDate: prior?.date ?? null,
+    historySource,
+    models,
+    revision: current.revision,
+  };
 }
+
 export async function refresh(
   config,
   kind,
@@ -158,20 +269,30 @@ export async function refresh(
   old,
   latest = pages,
   history = previous,
+  get = query,
 ) {
-  const current = await latest(config);
-  if (old && current.date < old.date) throw Error("Regressed " + kind);
-  let prior;
+  const { category } = sources[kind];
+  const current = await latest(config, null, get, category);
+  if (
+    old &&
+    (current.date < old.date ||
+      (current.date === old.date && current.rows.length < old.models.length))
+  )
+    throw Error("Regressed " + kind);
+  let prior, historySource;
   try {
-    prior = await history(config, current.date);
+    prior = await history(config, current.date, get, category);
+    historySource = "full";
   } catch (e) {
-    if (old?.date === current.date) throw e;
+    if (e instanceof RevisionError || old?.date === current.date) throw e;
     console.warn(kind, "history unavailable", e.message);
-    if (old)
+    if (old && validDate(old.date) && old.date < current.date) {
+      historySource = "snapshot";
       prior = {
         date: old.date,
         rows: old.models.map((x) => ({ ...x, model_name: x.name })),
       };
+    }
   }
-  return build(kind, current, prior, prices);
+  return build(kind, current, prior, prices, historySource);
 }

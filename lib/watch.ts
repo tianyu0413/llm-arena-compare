@@ -1,4 +1,5 @@
 import type { Board, Kind, Model } from "./arena";
+
 export type Item = Pick<
   Model,
   | "name"
@@ -6,26 +7,101 @@ export type Item = Pick<
   | "organization"
   | "priceInput"
   | "priceOutput"
+  | "priceTiers"
   | "context"
   | "router"
   | "ambiguous"
 > &
   Partial<Record<Kind, Model>>;
 export type Boards = Record<Kind, Board>;
+export type Pair = readonly [Kind, Kind];
 export type Lang = (zh: string, en: string) => string;
 export const prefix = "llm-arena-compare:";
+export const defaultPair: Pair = ["text", "coding"];
+export const legacyPair: Pair = ["text", "code"];
+
+const dimensions: Record<
+  Kind,
+  readonly [string, string, string, string, string, string]
+> = {
+  text: [
+    "文本",
+    "Text",
+    "综合文本",
+    "General text",
+    "各类文本对话的整体偏好，控制回答风格。",
+    "All text conversations, adjusted for style.",
+  ],
+  coding: [
+    "编程",
+    "Coding",
+    "编程问答",
+    "Coding",
+    "编程相关对话的回答偏好，不代表代码通过率。",
+    "Preferences on coding prompts, independent of pass rates.",
+  ],
+  chinese: [
+    "中文",
+    "Chinese",
+    "中文对话",
+    "Chinese",
+    "中文提示下的回答偏好，题型不限。",
+    "Conversations prompted in Chinese, across topics.",
+  ],
+  math: [
+    "数学",
+    "Math",
+    "数学问答",
+    "Math",
+    "数学问题的回答偏好，分数不代表答对比例。",
+    "Preferences on math questions, not a correctness rate.",
+  ],
+  hard: [
+    "难题",
+    "Hard",
+    "困难提示",
+    "Hard prompts",
+    "高难度提示下的回答偏好，涉及的能力不限于推理。",
+    "Challenging prompts covering more than reasoning.",
+  ],
+  vision: [
+    "视觉",
+    "Vision",
+    "视觉理解",
+    "Vision",
+    "带图像输入的问答偏好，控制回答风格。",
+    "Prompts with images, adjusted for style.",
+  ],
+  code: [
+    "WebDev",
+    "WebDev",
+    "网页开发",
+    "WebDev",
+    "网页开发任务中，用户对生成网页的偏好。",
+    "Preferences between generated web experiences.",
+  ],
+};
+export const boardName = (t: Lang, k: Kind) =>
+  t(dimensions[k][0], dimensions[k][1]);
+export const boardTitle = (t: Lang, k: Kind) =>
+  t(dimensions[k][2], dimensions[k][3]);
+export const boardMeaning = (t: Lang, k: Kind) =>
+  t(dimensions[k][4], dimensions[k][5]);
+export const isKind = (k: unknown): k is Kind =>
+  typeof k === "string" && Object.hasOwn(dimensions, k);
+
 export const brands: Record<string, [string, string, string]> = {
   openai: ["OpenAI", "openai", "chatgpt"],
   anthropic: ["Anthropic", "claude-color", "克劳德"],
   google: ["Google", "gemini-color", "谷歌 双子座"],
   deepseek: ["DeepSeek", "deepseek-color", "深度求索"],
   moonshot: ["Moonshot AI", "kimi-color", "月之暗面"],
-  alibaba: ["Alibaba", "qwen-color", "阿里 通义千问"],
+  alibaba: ["Alibaba", "qwen-color", "阿里 通义 千问 通义千问"],
   minimax: ["MiniMax", "minimax-color", "海螺"],
   zai: ["Z.ai", "zai", "智谱"],
   meta: ["Meta", "meta-color", "facebook"],
   mistral: ["Mistral AI", "mistral-color", ""],
-  xai: ["xAI", "grok", ""],
+  xai: ["xAI", "grok", "马斯克"],
   xiaomi: ["Xiaomi", "xiaomimimo", "小米"],
 };
 export const slug = (name: string) =>
@@ -33,64 +109,111 @@ export const slug = (name: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+
+// Snapshot generation is the only place that can decide whether two rows
+// describe the same release. Never infer an identity from display text here.
 export function catalog(boards: Boards) {
   const all = new Map<string, Item>();
-  for (const kind of ["text", "code"] as const)
+  for (const kind of Object.keys(boards) as Kind[]) {
     for (const m of boards[kind].models) {
-      all.set(m.id, { ...m, ...all.get(m.id), [kind]: m });
+      let item = all.get(m.id);
+      if (!item) {
+        const {
+          id,
+          name,
+          organization,
+          ambiguous,
+          priceInput,
+          priceOutput,
+          priceTiers,
+          context,
+          router,
+        } = m;
+        item = {
+          id,
+          name,
+          organization,
+          ambiguous,
+          priceInput,
+          priceOutput,
+          priceTiers,
+          context,
+          router,
+        };
+        all.set(id, item);
+      }
+      item[kind] = m;
     }
+  }
   return all;
 }
+export type Catalog = ReturnType<typeof catalog>;
+
+export function modelLabel(m: Item, t: Lang) {
+  if (!m.ambiguous) return m.name;
+  const kind = (Object.keys(dimensions) as Kind[]).find((k) => m[k]);
+  return kind
+    ? m.name + " · " + boardName(t, kind) + " #" + m[kind]?.rank
+    : m.name;
+}
+
+// Only old bookmarks use punctuation-lossy slugs. Ambiguities never pick
+// the first match, even if one of the candidates has a higher rank.
 export function resolveIds(
-  all: Map<string, Item>,
-  values: string[],
+  all: Catalog,
+  values: readonly string[],
   kind?: Kind,
 ) {
-  const aliases = new Map<string, string | null>();
-  for (const m of all.values()) {
-    if (kind && !m[kind]) continue;
-    const alias = slug(m.name);
-    aliases.set(alias, aliases.has(alias) ? null : m.id);
+  let aliases: Map<string, string | null> | undefined;
+  const result = new Set<string>();
+  for (const id of values) {
+    if (all.has(id)) {
+      result.add(id);
+      continue;
+    }
+    if (!id || id.includes("/")) continue;
+    if (!aliases) {
+      aliases = new Map();
+      for (const m of all.values()) {
+        if (kind && !m[kind]) continue;
+        const alias = slug(m.name);
+        aliases.set(alias, aliases.has(alias) || m.ambiguous ? null : m.id);
+      }
+    }
+    const mapped = aliases.get(id);
+    if (mapped) result.add(mapped);
   }
-  return [
-    ...new Set(
-      values.flatMap((id) => {
-        const value = all.has(id) ? id : aliases.get(id);
-        return value ? [value] : [];
-      }),
-    ),
-  ];
+  return [...result];
 }
-export function recommended(all: Map<string, Item>) {
-  return resolveIds(all, [
-    "gpt-5-4",
-    "claude-opus-4-6",
-    "gemini-3-1-pro-preview",
-    "deepseek-v4-pro",
-    "minimax-m4",
-    "kimi-k2-6",
-    "grok-4-5",
-    "qwen3-6-plus",
-  ]);
+
+const examples = [
+  "openai/gpt-5.5",
+  "anthropic/claude%20opus%204.8",
+  "google/gemini%203.1%20pro%20preview",
+  "deepseek/deepseek-v4-pro",
+  "moonshot/kimi%20k2.6",
+  "xiaomi/mimo-v2.6-pro",
+];
+export function recommended(all: Catalog) {
+  return resolveIds(all, examples);
 }
-export function restore(
-  all: Map<string, Item>,
-  read: (s: string) => string | null,
-) {
-  function list(key: string) {
-    const raw = read(key);
-    if (raw !== null)
-      try {
-        const a = JSON.parse(raw);
-        if (Array.isArray(a)) return a.filter((x) => typeof x === "string");
-      } catch {}
-  }
-  const saved = list(prefix + "watch.v2");
+
+export type Read = (key: string) => string | null;
+export function readList(read: Read, key: string): string[] | undefined {
+  try {
+    const values = JSON.parse(read(key) ?? "null");
+    if (Array.isArray(values))
+      return values.filter((v): v is string => typeof v === "string" && !!v);
+  } catch {}
+}
+
+export function restore(all: Catalog, read: Read) {
+  const saved = readList(read, prefix + "watch.v2");
   if (saved) return resolveIds(all, saved);
-  const shared = list(prefix + "favorites"),
-    legacy = list("arena-model-compare:favorites");
-  const text = list(prefix + "text:favorites"),
-    code = list(prefix + "code:favorites");
+  const shared = readList(read, prefix + "favorites"),
+    legacy = readList(read, "arena-model-compare:favorites");
+  const text = readList(read, prefix + "text:favorites"),
+    code = readList(read, prefix + "code:favorites");
   if (!shared && !legacy && !text && !code) return recommended(all);
   return [
     ...new Set([
@@ -100,18 +223,27 @@ export function restore(
     ]),
   ];
 }
+
+const compact = (s: string) =>
+  s
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\s_.()/-]/g, "");
+export function searchTerms(m: Item) {
+  return [m.name, m.organization, m.router, ...(brands[m.organization] ?? [])]
+    .filter(Boolean)
+    .map((x) => compact(x!));
+}
 export function matches(m: Item, q: string) {
-  const compact = (s: string) => s.toLowerCase().replace(/[\s_.()-]/g, "");
-  const index = compact(
-    [m.name, m.organization, m.router, ...(brands[m.organization] ?? [])].join(
-      " ",
-    ),
-  );
+  const terms = searchTerms(m);
   return q
     .trim()
     .split(/\s+/)
-    .every((token) => index.includes(compact(token)));
+    .every((token) => terms.some((s) => s.includes(compact(token))));
 }
+
+// Keep existing column keys in storage. t and w now refer to the first and
+// second displayed dimensions. The legacy URL value "code" always means WebDev.
 export const columns = [
   "tr",
   "ts",
@@ -124,21 +256,26 @@ export const columns = [
   "wv",
 ] as const;
 export type Column = (typeof columns)[number];
-export function labels(t: Lang): Record<Column, string> {
+export const initialColumns = columns.slice(0, 7);
+export function labels(
+  t: Lang,
+  pair: Pair = defaultPair,
+): Record<Column, string> {
+  const [a, b] = pair.map((k) => boardName(t, k));
   return {
-    tr: t("文本排名", "Text rank"),
-    ts: t("文本分数", "Text score"),
-    wr: t("WebDev 排名", "WebDev rank"),
-    ws: t("WebDev 分数", "WebDev score"),
+    tr: a + t("排名", " rank"),
+    ts: a + t("分数", " score"),
+    wr: b + t("排名", " rank"),
+    ws: b + t("分数", " score"),
     priceInput: t("输入价", "Input"),
     priceOutput: t("输出价", "Output"),
     context: t("上下文", "Context"),
-    tv: t("文本票数", "Text votes"),
-    wv: t("WebDev 票数", "WebDev votes"),
+    tv: a + t("票数", " votes"),
+    wv: b + t("票数", " votes"),
   };
 }
-export function value(m: Item, c: Column) {
-  const board = c[0] === "t" ? m.text : m.code;
+export function value(m: Item, c: Column, pair: Pair = defaultPair) {
+  const board = m[pair[c[0] === "t" ? 0 : 1]];
   switch (c) {
     case "tr":
     case "wr":
@@ -152,91 +289,4 @@ export function value(m: Item, c: Column) {
     default:
       return m[c] === null ? null : Number(m[c]);
   }
-}
-export function exportText(items: Item[], markdown: boolean, dates?: Boards) {
-  const attribution =
-    "Arena https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · overall selection and rank differences · OpenRouter reference prices";
-  const matrix = [
-    [
-      "Model",
-      "Organization",
-      "Text rank",
-      "Δ",
-      "Text score",
-      "Text CI",
-      "Text votes",
-      "WebDev rank",
-      "Δ",
-      "WebDev score",
-      "WebDev CI",
-      "WebDev votes",
-      "Input USD/M",
-      "Output USD/M",
-      "Context",
-      ...(markdown
-        ? []
-        : [
-            "Text date",
-            "Text previous",
-            "WebDev date",
-            "WebDev previous",
-            "Source",
-          ]),
-    ],
-    ...items.map((m) => [
-      m.name,
-      m.organization,
-      ...[m.text, m.code].flatMap((b) => [
-        b?.rank,
-        b?.change,
-        b?.score,
-        b?.ci,
-        b?.votes,
-      ]),
-      m.priceInput,
-      m.priceOutput,
-      m.context,
-      ...(markdown
-        ? []
-        : [
-            dates?.text.date,
-            dates?.text.previousDate,
-            dates?.code.date,
-            dates?.code.previousDate,
-            attribution,
-          ]),
-    ]),
-  ];
-  if (markdown)
-    return (
-      matrix
-        .map(
-          (row, i) =>
-            "| " +
-            row
-              .map((v) => String(v ?? "—").replaceAll("|", "\\|"))
-              .join(" | ") +
-            " |" +
-            (i ? "" : "\n|" + "---|".repeat(row.length)),
-        )
-        .join("\n") +
-      "\n\n" +
-      attribution +
-      (dates
-        ? " · Text " + dates.text.date + " · WebDev " + dates.code.date
-        : "")
-    );
-  return matrix
-    .map((row) =>
-      row
-        .map(
-          (v) =>
-            '"' +
-            (typeof v === "string" && /^[=+@-]/.test(v) ? "'" : "") +
-            String(v ?? "").replaceAll('"', '""') +
-            '"',
-        )
-        .join(","),
-    )
-    .join("\r\n");
 }

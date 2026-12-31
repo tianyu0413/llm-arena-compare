@@ -1,0 +1,62 @@
+# 榜单与数据口径 · Data notes
+
+[English summary](#english-summary)
+
+## 如何读分数
+
+[Arena 官方数据集](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) 按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 发布。本站筛选指定榜单，整理模型标识，计算同榜分差和名次变化，另行匹配 [OpenRouter](https://openrouter.ai/api/v1/models) 的参考价格与上下文。模型自身的许可与数据集许可分开记录。
+
+Arena 汇总用户成对比较的偏好。[数据卡](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/blob/8226a72a031d8136aab7123fcb36842d9796a4ca/README.md) 记载，2024 年 1 月改用 Bradley–Terry，2025 年 5 月文本、视觉默认启用风格控制，同年 7 月引入频率重加权。票数是该模型参与的对战次数，无法据此推出与某一对手的胜率。榜单样本、题型和参赛模型不同，分数只在同一榜单、同一期内比较，不做跨榜加总。小分差可能落在估计误差内。本站保留原始分数、官方排名、置信区间与票数。
+
+## 选了哪些榜单
+
+2026-12-31 UTC 核查 [官方配置与分区](https://datasets-server.huggingface.co/parquet?dataset=lmarena-ai%2Fleaderboard-dataset)，修订为 `8226a72a031d8136aab7123fcb36842d9796a4ca`。下表列出各自 `latest` 的真实发布日期及 `full` 中严格早于它的最近发布日期。日期均为 2026 年 12 月，次数按该月截至核查时的实际发布日去重。不同类别可能异步发布。
+
+| 显示名称 | config | category | 最新 / 上期 | 当月发布次数 | 最新行数 | 可比名次 |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| 综合文本 | text_style_control | overall | 28 / 24 | 6 | 437 | 434 |
+| 编程问答 | text_style_control | coding | 28 / 24 | 6 | 431 | 429 |
+| 数学问答 | text_style_control | math | 28 / 24 | 6 | 418 | 414 |
+| 中文对话 | text_style_control | chinese | 28 / 24 | 6 | 408 | 406 |
+| 困难提示 | text_style_control | hard_prompts | 28 / 24 | 6 | 437 | 434 |
+| 视觉理解 | vision_style_control | overall | 28 / 23 | 3 | 181 | 179 |
+| WebDev | webdev | overall | 29 / 28 | 12 | 180 | 176 |
+
+默认并列综合文本和编程问答，覆盖广，适合日常对话与开发选型。编程问答衡量相关提示下的回答偏好，不能据此推出代码通过率。网页开发另用 WebDev 看作品偏好。数学、中文、困难提示分别聚焦题型、语言、难度，困难提示无法单独测量推理能力。视觉面向图像输入。子集与综合榜可能共享对战样本。
+
+此次复核用同一修订的 Parquet 分别检查 `latest` 与 `full`，七榜共 2,492 条记录，包含 524 个独立条目。逐项核对模型、日期、排名、票数、分数、区间和上期变化。以上为核查时点记录，实际数据以页面日期和接口中的 `revision` 为准。
+
+## 其他官方数据为什么未列入
+
+核查范围包括下列项目和已采用的三种配置，共 26 个配置的 `latest` 与 `full`。行数取各自 `overall`，子分类另行标明。
+
+- `text` 与 `vision` 是未经风格控制的版本，分别 437 和 181 行，避免重复呈现。文本共有 29 个类别。指令遵循 436、多轮 434、创意写作 434、专家 385 及其他语言、行业、长度和排除平票等切片先不占用常用选项。视觉另有 OCR、图表、作业等子类，WebDev 另有 HTML、React 与看图建站等任务。
+- `text_factuality` 有 206 行，12 月 28 日发布。数据卡未说明该配置如何核验事实和生成标签，原始 `rating` 与 `vote_count` 不能直接解读为事实准确率。未取得可核实的补充方法文档，暂缓纳入。
+- `search`、`search_style_control` 各 45 行，`search_factuality` 43 行，均停在 11 月 19 日。`document`、`document_style_control` 各 55 行，12 月 28 日发布。覆盖较窄，搜索与文档任务也有额外的工具和输入条件。
+- `agent` 为 82 条配置，12 月 28 日发布，使用 IPS 估计及观察数、会话数。不同工具环境、推理档位和工作流不宜和聊天模型合并。`agent_bash_recovery_steps` 已被 `agent_bash_reliability` 替代，另有 `agent_praise_complaint`、`agent_steerability`、`agent_task_outcome_explicit`、`agent_tool_hallucination` 信号。实测 `agent_capability`、`agent_task_outcome`、`agent_tool_efficiency` 使用独立的 `index_score` 及工作、代码、对话等分类。
+- `text_to_image`、`image_edit`、`text_to_video`、`image_to_video`、`video_edit` 分别 91、68、53、53、14 行，面向生成或编辑媒体。它们的输出任务与图像理解不同。
+
+## 标识、名次和价格
+
+- 用厂商和完整型号生成稳定 ID，只规范大小写及首尾空白。保留版本、日期、加号、推理档位和执行配置。若某榜有相同厂商与型号的多行，逐条隔离，其他榜相同名称的单行也不跨榜合并。本期涉及 Qwen3.8-27B 和 GPT-5.3-Codex (Codex Harness)，共 11 个单榜条目。冲突条目不配价、不计算变化，保留旧版同一发布日期的标识。无法确认身份延续时让旧项过期。
+- 名次变化为上期官方名次减本期官方名次，正数表示上升。只在同一配置、同一类别且双方均能唯一识别时计算。新入榜、歧义或缺少可靠历史均为 `null`，真实未变为 0。正式历史来自 `full`，不可用时可使用本地较旧有效快照，分别标为 `historySource: "full"` 和 `"snapshot"`，显示实际参照日期。
+- [OpenRouter 公开模型接口](https://openrouter.ai/api/v1/models) 与榜单同批抓取，`fetchedAt` 为整批完成时间。按厂商和型号匹配唯一标准路由。识别明确的厂商别名，保留所有型号限定，排除动态别名、过期路由、批处理与免费变体。仅取文本 `pricing.prompt`、`pricing.completion`，分别乘一百万，单位为美元 / 百万 Token。缺失、非正或异常单价记为未知。路由 `context_length` 是模型上下文上限，具体提供商可能更低。
+- 仅把明确给出 `min_prompt_tokens` 的有效阶梯作为长输入参考，日期或时段限定、同阈值冲突、图像、缓存等不混入文本基础价。实际费用还受路由、时段、缓存和附加服务影响。首次核查有 60 个条目具备完整基础价和上下文，7 个有长输入阶梯，均已对照公开接口复核。
+
+## 手动更新与故障回退
+
+使用 Node 22.13+ 或 24。安装依赖后运行 `npm run snapshot`、`npm test`，重新构建后生效。项目不启用定时写入。运行中的 API 只读随构建附带的快照，无需令牌。请保留上次有效快照用于回退。
+
+1. [配置表](../data/boards.json) 决定每榜的配置和类别。通过 [HF filter](https://huggingface.co/docs/dataset-viewer/filter) 每页读取至多 100 行，校验 `x-revision`、总数、页长、索引、日期、截断标志、类别、名次和指标。历史先按发布日期降序找上期，再按日期完整读回。请求超时为 30 秒，最多尝试三次。
+2. 缺页、同批版本不一致、日期倒退、同日行数减少、关键指标无效或价格源失败时退出并保留旧文件。历史取数失败时，如本地已有同日榜单则保留原文件。如无较旧可比快照，首次同步可保留当期分数并显示未知变化。写入前使用与客户端相同的解码器检查数据，再用同目录临时文件原子替换。
+3. `/api/arena` 返回一次性聚合数据，目录去重，各榜元组依次为目录索引、排名、分数、区间、票数、变化。`/api/arena/text` 和 `/api/arena/code` 保留旧接口，后者始终指 WebDev。按 UTC 日历计算，超过七天的榜单标为陈旧。
+
+## English summary
+
+Arena publishes the [leaderboard dataset](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We select seven boards, preserve official ranks and ratings, identify models conservatively and derive gaps and rank movements. Compare scores within a single board and release. Human preference ratings do not establish code pass rates, factual accuracy or a decisive lead from a small difference.
+
+General text and coding prompts are the defaults. Math, Chinese, hard prompts, vision and WebDev are optional. Hard prompts cover multiple abilities. WebDev measures web development specifically. Agent IPS and index scores use different methods. The public data card did not establish what the factuality labels measure.
+
+The table above records the 2026-12-31 audit. Each change equals the previous official rank minus the current rank. A dated local fallback is identified separately. Missing or ambiguous data remains unknown. [OpenRouter](https://openrouter.ai/api/v1/models) supplies reference USD per million text tokens, explicit long-input tiers and route context limits. Provider limits and actual billing may vary.
+
+Run `npm run snapshot` and `npm test` manually before rebuilding. The updater checks a single dataset revision, pagination, dates, metrics and the decoded payload before atomically replacing the bundled file. No remote writes or scheduled updates are enabled.

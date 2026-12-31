@@ -1,705 +1,619 @@
 "use client";
-import { useEffect, useState, useRef } from "react";
+
+import { useEffect, useRef, useState } from "react";
 import {
-  ArrowDown,
-  ArrowUp,
+  ArrowLeft,
+  Bookmark,
   Check,
   ChevronDown,
-  Columns3,
-  Download,
-  GitCompareArrows,
-  Languages,
-  Link2,
-  Monitor,
-  Moon,
-  Pin,
-  Plus,
-  Search,
-  Sun,
-  Trash2,
-  X,
-  Info,
-  Clipboard,
-  CalendarDays,
-  Bookmark,
   Clock3,
+  Columns3,
+  Link2,
+  Plus,
+  RefreshCw,
 } from "lucide-react";
+import { type Kind } from "@/lib/arena";
+import { modelColors } from "@/lib/comparison";
 import {
-  catalog,
-  columns,
-  exportText,
-  labels,
-  matches,
-  prefix,
+  addModels,
+  removeModels,
+  replaceBoard,
+  nextSort,
+  sorted,
+  type Settings,
+} from "@/lib/preferences";
+import { exportText, linkFor, parseShared } from "@/lib/share";
+import {
+  boardName,
+  initialColumns,
+  legacyPair,
+  modelLabel,
   recommended,
-  resolveIds,
-  restore,
-  value,
   type Boards,
-  type Column,
+  type Catalog,
   type Item,
   type Lang,
 } from "@/lib/watch";
-import { WatchTable, Identity } from "./WatchTable";
-import { Modal } from "./Modal";
-import { modelColors } from "@/lib/comparison";
-import { ScoreComparison } from "./ScoreComparison";
 
-const initial = columns.slice(0, 7);
-function read(key: string) {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-function preferences(key: string): string[] {
-  try {
-    const a = JSON.parse(read(prefix + key) ?? "null");
-    if (Array.isArray(a)) return a;
-  } catch {}
-  return [];
-}
+import { AddModels } from "./AddModels";
+import { Header, Themes, Reference, SelectionBar } from "./Controls";
+import { Modal } from "./Modal";
+import { ScoreComparison } from "./ScoreComparison";
+import {
+  BoardPanel,
+  ColumnsPanel,
+  ManagePanel,
+  SourcePanel,
+} from "./SettingsPanels";
+import { WatchTable } from "./WatchTable";
+import { useSettings, useSnapshot } from "./useWorkspace";
+
 type Panel =
   | "add"
-  | "manage"
   | "columns"
   | "theme"
-  | "compare"
-  | "shared"
-  | "remove"
   | "source"
-  | "copy";
+  | "remove"
+  | "copy"
+  | "expired"
+  | { slot: 0 | 1 }
+  | { item: Item };
+type Notice = { text: string; undo?: () => void };
+
 export function ArenaDashboard() {
-  const [boards, setBoards] = useState<Boards>();
-  const [failed, fail] = useState(false);
-  const [en, english] = useState(false);
-  const [theme, setTheme] = useState("system");
-  const [watch, setWatch] = useState<string[]>([]);
-  const [pins, pin] = useState<string[]>([]);
-  const [selected, select] = useState<string[]>([]);
-  const [shared, share] = useState<string[]>([]);
-  const [visible, show] = useState<Column[]>(initial);
-  const [sort, sortBy] = useState<Column>();
-  const [direction, dir] = useState(1);
-  const [panel, open] = useState<Panel>();
-  const [active, manage] = useState<Item>();
-  const [q, query] = useState("");
-  const [notice, notify] = useState("");
-  const [manual, setManual] = useState("");
-  const [blocked, block] = useState(false);
-  const timer = useRef<number>(0);
-  const t: Lang = (zh, enText) => (en ? enText : zh);
-  function toast(s: string) {
-    notify(s);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => notify(""), 2300);
-  }
-  useEffect(() => {
-    const controller = new AbortController();
-    async function load() {
-      english(read(prefix + "language") === "en");
-      const mode = read(prefix + "theme");
-      if (mode === "light" || mode === "dark") setTheme(mode);
-      const [text, code] = await Promise.all(
-        ["text", "code"].map(async (kind) => {
-          const r = await fetch("/api/arena/" + kind, {
-            signal: controller.signal,
-          });
-          if (!r.ok) throw Error();
-          const b = await r.json();
-          if (!b.models?.length) throw Error();
-          return b;
-        }),
-      );
-      if (controller.signal.aborted) return;
-      const data = { text, code };
-      const all = catalog(data);
-      const ids = restore(all, read);
-      setWatch(ids);
-      pin(preferences("pins").filter((id) => ids.includes(id)));
-      const shown = columns.filter((c) => preferences("columns").includes(c));
-      if (shown.length) show(shown);
-      const params = new URLSearchParams(location.search);
-      const board = params.get("board");
-      const models = params.get("models");
-      if (models) {
-        share(
-          resolveIds(
-            all,
-            models.split(","),
-            board === "code" || board === "text" ? board : undefined,
-          ),
-        );
-        open("shared");
-      } else if (board === "code") sortBy("wr");
-      setBoards(data);
-    }
-    load().catch(() => {
-      if (!controller.signal.aborted) fail(true);
-    });
-    return () => controller.abort();
-  }, []);
-  useEffect(() => {
-    if (!boards) return;
-    try {
-      for (const [key, v] of Object.entries({
-        "watch.v2": watch,
-        pins,
-        columns: visible,
-        theme,
-        language: en ? "en" : "zh",
-      }))
-        localStorage.setItem(
-          prefix + key,
-          typeof v === "string" ? v : JSON.stringify(v),
-        );
-    } catch {
-      queueMicrotask(() => block(true));
-    }
-  }, [boards, watch, pins, visible, theme, en]);
-  useEffect(() => {
-    document.documentElement.lang = en ? "en" : "zh-CN";
-    const mq = matchMedia("(prefers-color-scheme: dark)");
-    function update() {
-      document.documentElement.classList.toggle(
-        "dark",
-        theme === "dark" || (theme === "system" && mq.matches),
-      );
-    }
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, [theme, en]);
-  if (!boards)
+  const { snapshot, error, reload, pending } = useSnapshot();
+  if (!snapshot) {
     return (
       <main className="state" role="status">
-        {failed ? (
+        <span className="brand">
+          <span />
+          LLM Arena Compare
+        </span>
+        {error ? (
           <>
-            {t("无法读取榜单快照", "Snapshot unavailable")}{" "}
-            <button onClick={() => location.reload()}>
-              {t("重试", "Retry")}
+            <p>
+              {document.documentElement.lang === "en"
+                ? "Snapshot unavailable"
+                : "暂时无法读取榜单"}
+            </p>
+            <button className="primary" onClick={reload}>
+              <RefreshCw />
+              {document.documentElement.lang === "en" ? "Retry" : "重试"}
             </button>
           </>
         ) : (
-          t("正在读取自选…", "Loading watchlist…")
+          <div className="loader" aria-label="正在读取自选 · Loading" />
         )}
       </main>
     );
-  const all = catalog(boards);
-  const find = (ids: string[]) => ids.map((id) => all.get(id)!);
-  const items = find(watch);
-  if (sort)
-    items.sort((a, b) => {
-      const x = value(a, sort),
-        y = value(b, sort);
-      if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
-      return (parseFloat(String(x)) - parseFloat(String(y))) * direction;
-    });
-  else
-    items.sort(
-      (a, b) => Number(pins.includes(b.id)) - Number(pins.includes(a.id)),
+  }
+  return (
+    <Workspace
+      key={snapshot.boards.text.fetchedAt}
+      {...snapshot}
+      {...{ pending, reload }}
+    />
+  );
+}
+
+function Workspace({
+  boards,
+  all,
+  offline,
+  pending,
+  reload,
+}: {
+  boards: Boards;
+  all: Catalog;
+  offline: boolean;
+  pending: boolean;
+  reload: () => void;
+}) {
+  const { settings: s, setSettings, blocked } = useSettings(all);
+  const [shared, setShared] = useState(() => parseShared(location.search, all));
+  const [legacy, setLegacy] = useState(
+    () =>
+      !shared && new URLSearchParams(location.search).get("board") === "code",
+  );
+  const [marked, setMarked] = useState<string[]>([]);
+  const [temporaryRef, setTemporaryRef] = useState<string>();
+  const [hover, highlight] = useState("");
+  const [panel, open] = useState<Panel>();
+  const [notice, notify] = useState<Notice>();
+  const [manual, setManual] = useState("");
+  const timer = useRef(0);
+  const top = useRef<HTMLDivElement>(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const t: Lang = (zh, en) => (s.language === "en" ? en : zh);
+  const pair = shared?.pair ?? (legacy ? legacyPair : s.pair);
+  const visible = shared ? initialColumns : s.visible;
+  const sort = shared
+    ? undefined
+    : legacy
+      ? { column: "wr" as const, direction: 1 as const }
+      : s.sort;
+  const ids = shared?.ids ?? s.watch;
+  const find = (ids: string[]) => ids.flatMap((id) => all.get(id) ?? []);
+  const rows = sorted(find(ids), shared ? [] : s.pins, pair, sort);
+  const selected = shared ? [] : marked.filter((id) => ids.includes(id));
+  const focus = selected.length >= 2;
+  const chartItems = focus ? find(selected) : find(ids);
+  const baseline =
+    shared?.baseline ??
+    (focus
+      ? temporaryRef !== undefined &&
+        (!temporaryRef || selected.includes(temporaryRef))
+        ? temporaryRef
+        : selected.includes(s.baseline)
+          ? s.baseline
+          : selected[0]
+      : s.baseline);
+  const colors = modelColors([...s.colors, ...ids]);
+  const chosen = selected.length
+    ? rows.filter((m) => selected.includes(m.id))
+    : rows;
+  const close = () => open(undefined);
+  const add = () => open("add");
+  const patch = (values: Partial<Settings>) =>
+    setSettings((p) => ({ ...p, ...values }));
+
+  function toast(text: string, undo?: () => void) {
+    notify({ text, undo });
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(
+      () => notify(undefined),
+      undo ? 5500 : 2500,
     );
-  const results =
-    panel === "add"
-      ? Array.from(all.values()).filter((m) => matches(m, q))
-      : [];
-  const colors = modelColors([...watch, ...shared]);
-  const chosen = find(panel === "shared" ? shared : selected);
-  const close = () => {
-    if (panel === "shared") {
-      const url = new URL(location.href);
-      url.searchParams.delete("models");
-      url.searchParams.delete("board");
-      history.replaceState(history.state, "", url);
-    }
-    open(undefined);
-  };
-  const add = () => {
-    query("");
-    open("add");
-  };
-  function include(ids: string[]) {
-    setWatch([...new Set([...watch, ...ids])]);
   }
-  function remove(ids: string[]) {
-    const keep = (id: string) => !ids.includes(id);
-    setWatch(watch.filter(keep));
-    select(selected.filter(keep));
-    pin(pins.filter(keep));
+  function select(next: string[]) {
+    if (next.length < 2) setTemporaryRef(undefined);
+    setMarked(next);
   }
-  function move(id: string, step: number) {
-    const ids = find(watch)
-      .sort((a, b) => Number(pins.includes(b.id)) - Number(pins.includes(a.id)))
-      .map((m) => m.id);
-    const i = ids.indexOf(id),
-      j = i + step;
-    if (ids[j] && pins.includes(id) === pins.includes(ids[j])) {
-      ids.splice(i, 1);
-      ids.splice(j, 0, id);
-      setWatch(ids);
+  function leave() {
+    setShared(undefined);
+    setLegacy(false);
+    const url = new URL(location.href);
+    for (const key of ["board", "models", "boards", "ref"])
+      url.searchParams.delete(key);
+    history.replaceState(history.state, "", url.href);
+  }
+  function changeBoard(slot: 0 | 1, k: Kind) {
+    const next = replaceBoard(pair, slot, k);
+    if (shared) setShared({ ...shared, pair: next });
+    else {
+      if (legacy) leave();
+      patch({ pair: next, sort: undefined });
     }
-    sortBy(undefined);
     close();
   }
-  function order(c: Column) {
-    const first = ["ts", "ws", "tv", "wv", "context"].includes(c) ? -1 : 1;
-    if (c === sort && direction !== first) {
-      sortBy(undefined);
-      return;
-    }
-    dir(sort === c ? -direction : first);
-    sortBy(c);
+  function onBaseline(id: string) {
+    if (shared) setShared({ ...shared, baseline: id });
+    else if (focus) setTemporaryRef(id);
+    else patch({ baseline: id });
   }
-  async function copy(content: string) {
+  function include(ids: string[]) {
+    setSettings((p) => addModels(p, ids));
+  }
+  function remove(ids: string[]) {
+    setSettings((p) => removeModels(p, ids));
+    select(selected.filter((id) => !ids.includes(id)));
+    close();
+    toast(
+      t(
+        "已移除 " + ids.length + " 个模型",
+        "Removed " + ids.length + " models",
+      ),
+      () => {
+        patch({ watch: s.watch, pins: s.pins, baseline: s.baseline });
+        select(selected);
+      },
+    );
+  }
+
+  async function copy(content: string, message: string) {
     try {
       await navigator.clipboard.writeText(content);
-      toast(t("已复制", "Copied"));
+      toast(message);
     } catch {
       setManual(content);
       open("copy");
     }
   }
-  function link() {
-    const u = new URL(location.pathname, location.origin);
-    u.searchParams.set("models", selected.join(","));
-    copy(u.href);
+  function share() {
+    copy(
+      linkFor(
+        location.href,
+        chosen.map((m) => m.id),
+        { pair, baseline },
+      ),
+      t("已复制对比链接", "Comparison link copied"),
+    );
   }
   function download() {
     const a = document.createElement("a");
     a.download = "arena.csv";
     a.href = URL.createObjectURL(
-      new Blob(["\ufeff", exportText(chosen, false, boards)], {
+      new Blob(["\ufeff", exportText(chosen, false, boards, pair)], {
         type: "text/csv;charset=utf-8",
       }),
     );
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
-  const themes = [
-    ["system", t("跟随系统", "System"), Monitor],
-    ["light", t("浅色", "Light"), Sun],
-    ["dark", t("深色", "Dark"), Moon],
-  ] as const;
-  const ThemeIcon = themes.find(([v]) => v === theme)![2];
-  const names = labels(t);
-  const stale = boards.text.stale || boards.code.stale;
-  const source = t("数据说明", "Data sources");
+  const common = {
+    boards,
+    pair,
+    t,
+    baseline,
+    onBaseline,
+    colors,
+    highlight: hover || (selected.length === 1 ? selected[0] : ""),
+    onHighlight: highlight,
+  };
+  const dialog = { t, close };
+  const stale = pair.filter((k) => boards[k].stale).map((k) => boardName(t, k));
+  const title = shared
+    ? t("分享的对比", "Shared comparison")
+    : t("我的自选", "My watchlist");
   const addLabel = t("添加模型", "Add models");
-  const colLabel = t("显示列", "Columns");
-  const compare = t("对比", "Compare");
-  const del = t("移除", "Remove");
-  const themeLabel = t("外观", "Appearance");
-  const priceNote = t(
-    "参考价格为美元 / 百万 Token",
-    "Reference prices in USD / 1M tokens",
-  );
-  const dates = (
-    <>
-      <CalendarDays />
-      {t("文本", "Text")} {boards.text.date}
-      <i />
-      WebDev {boards.code.date}
-    </>
-  );
+  const cols = t("显示列", "Columns");
+  const suggested = recommended(all);
   return (
     <>
-      <header>
-        <div className="wrap nav">
-          <div className="brand">
-            <span />
-            LLM Arena Compare
-          </div>
+      <Header
+        theme={s.theme}
+        t={t}
+        open={open}
+        toggleLang={() =>
+          patch({ language: s.language === "en" ? "zh" : "en" })
+        }
+      />
+      <main className={"wrap" + (selected.length ? " with-selection" : "")}>
+        <div className="toolbar" ref={top}>
+          <h1>
+            {title}
+            <span>{ids.length}</span>
+          </h1>
+          {chartItems.length > 1 && (
+            <Reference {...common} items={chartItems} />
+          )}
           <div className="tools">
-            <button onClick={() => english(!en)}>
-              <Languages />
-              {en ? "中文" : "EN"}
-            </button>
-            <i />
-            <button aria-label={themeLabel} onClick={() => open("theme")}>
-              <ThemeIcon />
-              <ChevronDown size={13} />
-            </button>
-          </div>
-        </div>
-      </header>
-      <main className="wrap">
-        <div className="toolbar">
-          <div>
-            <h1>
-              {t("我的自选", "My watchlist")}
-              <span>{watch.length}</span>
-            </h1>
-            <button className="dates" onClick={() => open("source")}>
-              {dates}
-            </button>
-          </div>
-          <div className="tools">
-            <button
-              className="secondary"
-              aria-label={colLabel}
-              onClick={() => open("columns")}
-            >
-              <Columns3 />
-              <span>{colLabel}</span>
-            </button>
-            <button className="primary" onClick={add}>
-              <Plus />
-              {addLabel}
-            </button>
-          </div>
-        </div>
-        {stale && (
-          <p className="warning">
-            <Clock3 />
-            {t(
-              "榜单已超过 7 天，当前显示最近成功快照。",
-              "Snapshot older than 7 days. Showing the last successful update.",
+            {shared ? (
+              <>
+                <button className="plain" onClick={leave}>
+                  <ArrowLeft />
+                  {t("我的自选", "My watchlist")}
+                </button>
+                {!!ids.length && (
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      include(ids);
+                      leave();
+                      toast(t("已加入我的自选", "Saved to watchlist"));
+                    }}
+                  >
+                    <Plus />
+                    {t("加入自选", "Add all")}
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <button
+                  className="secondary share-all"
+                  onClick={share}
+                  disabled={!chosen.length}
+                  aria-label={t("分享对比", "Share comparison")}
+                >
+                  <Link2 />
+                  <span>{t("分享", "Share")}</span>
+                </button>
+                <button className="primary" onClick={add}>
+                  <Plus />
+                  {addLabel}
+                </button>
+              </>
             )}
-          </p>
+          </div>
+        </div>
+        {offline && (
+          <div className="message" role="status">
+            {t(
+              "榜单更新失败，正在使用此浏览器上次保存的快照。",
+              "Refresh failed. Showing the last snapshot saved in this browser.",
+            )}
+            <button className="plain" disabled={pending} onClick={reload}>
+              <RefreshCw />
+              {t("重试", "Retry")}
+            </button>
+          </div>
+        )}
+        {!!stale.length && (
+          <div className="message">
+            <Clock3 />
+            {stale.join(" · ")} {t("榜单已超过 7 天", "older than 7 days")}
+          </div>
         )}
         {blocked && (
-          <p>
+          <p className="message">
             {t(
-              "浏览器存储不可用，变更仅本次有效",
-              "Browser storage unavailable. Session only.",
+              "存储不可用，本次修改无法保存。",
+              "Storage unavailable. Changes last for this session only.",
             )}
           </p>
         )}
-        {items.length ? (
+        {!!shared?.missing && !!ids.length && (
+          <p className="message">
+            {t(
+              "链接中有 " + shared.missing + " 个型号已下榜或无法唯一匹配。",
+              shared.missing + " linked models unavailable or ambiguous.",
+            )}
+          </p>
+        )}
+        {!shared && s.unavailable.length > 0 && (
+          <button className="plain expired" onClick={() => open("expired")}>
+            {t(
+              "暂缺 " + s.unavailable.length + " 个历史型号",
+              s.unavailable.length + " saved models unavailable",
+            )}
+            <ChevronDown />
+          </button>
+        )}
+        {rows.length ? (
           <>
             <ScoreComparison
-              items={selected.length ? find(selected) : items}
-              colors={colors}
-              t={t}
+              {...common}
+              items={chartItems}
+              onBoard={(slot) => open({ slot })}
             />
+            <div className="details-heading">
+              <h2>{t("模型明细", "Model details")}</h2>
+              <span className="hint detail-hint">
+                {t("升降对比上期", "Rank vs prior release")}
+              </span>
+              <span className="hint unit">
+                {t("基础价 · 美元 / 百万 Token", "Base USD / 1M tokens")}
+              </span>
+              {!shared && (
+                <button
+                  className="plain"
+                  aria-label={cols}
+                  onClick={() => open("columns")}
+                >
+                  <Columns3 />
+                  <span>{cols}</span>
+                </button>
+              )}
+            </div>
             <WatchTable
-              items={items}
-              t={t}
+              {...common}
+              items={rows}
               visible={visible}
-              selected={selected}
-              select={select}
-              pins={pins}
-              sort={sort}
-              direction={direction}
-              onSort={order}
-              reset={() => sortBy(undefined)}
-              reverse={() => dir(-direction)}
-              manage={(m) => {
-                manage(m);
-                open("manage");
-              }}
+              {...(!shared
+                ? {
+                    pins: s.pins,
+                    selected,
+                    select,
+                    manage: (item: Item) => open({ item }),
+                    sort: sort?.column,
+                    direction: sort?.direction,
+                    onSort: (column) => {
+                      if (legacy) {
+                        leave();
+                        patch({ pair, sort: nextSort(column, sort) });
+                      } else patch({ sort: nextSort(column, sort) });
+                    },
+                    reset: () => {
+                      if (legacy) leave();
+                      patch({ pair, sort: undefined });
+                    },
+                    reverse: () => {
+                      if (sort) {
+                        if (legacy) leave();
+                        patch({
+                          pair,
+                          sort: {
+                            ...sort,
+                            direction: sort.direction === 1 ? -1 : 1,
+                          },
+                        });
+                      }
+                    },
+                  }
+                : {})}
             />
           </>
         ) : (
-          <div className="empty">
+          <section className="empty">
             <Bookmark />
-            <h2>{t("还没有自选模型", "Your watchlist is empty")}</h2>
-            <button className="primary" onClick={add}>
-              {addLabel}
-            </button>
-            <button onClick={() => include(recommended(all))}>
-              {t("添加推荐组合", "Add suggested models")}
-            </button>
-          </div>
+            <h2>
+              {shared
+                ? t(
+                    "链接中的型号已下榜或无法唯一匹配",
+                    "These models are no longer listed or are ambiguous",
+                  )
+                : t("还没有自选模型", "Your watchlist is empty")}
+            </h2>
+            {shared ? (
+              <button className="secondary" onClick={leave}>
+                {t("返回我的自选", "Back to watchlist")}
+              </button>
+            ) : (
+              <>
+                <p>
+                  {t(
+                    "添加常用模型，随时查看它们在同一榜单的分差。",
+                    "Add your go-to models to compare scores on the same board.",
+                  )}
+                </p>
+                <button className="primary" onClick={add}>
+                  <Plus />
+                  {addLabel}
+                </button>
+                {!!suggested.length && (
+                  <button className="plain" onClick={() => include(suggested)}>
+                    {t("添加示例组合", "Add example models")}
+                  </button>
+                )}
+              </>
+            )}
+          </section>
         )}
         <footer>
           <span>
-            <Info />
-            {t("排名变化相对上期", "Rank vs previous release")} · {priceNote}
+            {t(
+              "Arena 用户偏好 · 分数仅限同榜比较，微小分差未必代表稳定优势。",
+              "Arena preferences · Compare within a board only. Small gaps may be noise.",
+            )}
           </span>
-          <button onClick={() => open("source")}>
-            {source}
+          <button className="plain" onClick={() => open("source")}>
+            {t("数据来源", "Sources")}
             <ChevronDown />
           </button>
         </footer>
         {!!selected.length && (
-          <div className="bulk">
-            <button onClick={() => select([])}>
-              <X />
-              {t("已选 ", "Selected ")}
-              {selected.length}
-            </button>
-            <button className="primary" onClick={() => open("compare")}>
-              <GitCompareArrows />
-              {compare}
-            </button>
-            <button onClick={link}>
-              <Link2 />
-              {t("分享", "Share")}
-            </button>
-            <button onClick={download}>
-              <Download />
-              CSV
-            </button>
-            <button onClick={() => copy(exportText(chosen, true, boards))}>
-              <Clipboard />
-              Markdown
-            </button>
-            <button className="danger" onClick={() => open("remove")}>
-              <Trash2 />
-              {del}
-            </button>
-          </div>
+          <SelectionBar
+            {...{ t, share, download }}
+            count={selected.length}
+            clear={() => select([])}
+            jump={() => top.current?.scrollIntoView({ block: "start" })}
+            markdown={() =>
+              copy(
+                exportText(chosen, true, boards, pair),
+                t("已复制 Markdown", "Markdown copied"),
+              )
+            }
+            remove={() => open("remove")}
+          />
         )}
       </main>
       {panel === "add" && (
-        <Modal title={addLabel} close={close}>
-          <label className="search">
-            <Search />
-            <input
-              type="search"
-              value={q}
-              onChange={(e) => query(e.target.value)}
-              placeholder={t(
-                "搜索模型、厂商或别名",
-                "Search models, providers or aliases",
-              )}
-            />
-          </label>
-          <div className="sub">
-            {results.length} {t("个模型", "models")} · {t("自选", "Watching")}{" "}
-            {watch.length}
-          </div>
-          <div className="results">
-            {results.map((m) => {
-              const has = watch.includes(m.id);
-              return (
-                <button
-                  key={m.id}
-                  onClick={() => (has ? remove([m.id]) : include([m.id]))}
-                >
-                  <Identity m={m} />
-                  <span className={has ? "added" : ""}>
-                    {has ? (
-                      <>
-                        <Check />
-                        {del}
-                      </>
-                    ) : (
-                      <>
-                        <Plus />
-                        {t("添加", "Add")}
-                      </>
-                    )}
-                  </span>
-                </button>
-              );
-            })}
-            {!results.length && <p>{t("没有匹配的模型", "No matches")}</p>}
-          </div>
-          <button className="primary done" onClick={close}>
-            {t("完成", "Done")}
-          </button>
-        </Modal>
-      )}
-      {panel === "columns" && (
-        <Modal title={colLabel} close={close}>
-          <div className="choices">
-            {columns.map((c) => (
-              <label key={c}>
-                <input
-                  type="checkbox"
-                  checked={visible.includes(c)}
-                  disabled={visible.length === 1 && visible.includes(c)}
-                  onChange={() => {
-                    show(
-                      columns.filter((k) =>
-                        k === c ? !visible.includes(k) : visible.includes(k),
-                      ),
-                    );
-                    if (c === sort) sortBy(undefined);
-                  }}
-                />
-                {names[c]}
-              </label>
-            ))}
-          </div>
-          <button
-            className="secondary"
-            onClick={() => {
-              show(initial);
-              sortBy(undefined);
-            }}
-          >
-            {t("恢复默认", "Reset")}
-          </button>
-        </Modal>
+        <AddModels
+          {...dialog}
+          all={all}
+          watch={s.watch}
+          toggle={(id) =>
+            setSettings((p) =>
+              p.watch.includes(id) ? removeModels(p, [id]) : addModels(p, [id]),
+            )
+          }
+        />
       )}
       {panel === "theme" && (
-        <Modal title={themeLabel} close={close}>
-          {themes.map(([v, label, Icon]) => (
-            <button
-              className="option"
-              key={v}
-              onClick={() => {
-                setTheme(v);
-                close();
-              }}
-            >
-              <Icon />
-              {label}
-              {v === theme && <Check />}
-            </button>
-          ))}
-        </Modal>
+        <Themes
+          {...dialog}
+          theme={s.theme}
+          change={(theme) => patch({ theme })}
+        />
       )}
-      {panel === "manage" && active && (
-        <Modal title={active.name} close={close}>
-          <button
-            className="option"
-            onClick={() => {
-              pin(
-                pins.includes(active.id)
-                  ? pins.filter((x) => x !== active.id)
-                  : [active.id, ...pins],
-              );
-              sortBy(undefined);
-              close();
-            }}
-          >
-            <Pin />
-            {pins.includes(active.id)
-              ? t("取消置顶", "Unpin")
-              : t("置顶", "Pin")}
-          </button>
-          <button className="option" onClick={() => move(active.id, -1)}>
-            <ArrowUp />
-            {t("上移", "Move up")}
-          </button>
-          <button className="option" onClick={() => move(active.id, 1)}>
-            <ArrowDown />
-            {t("下移", "Move down")}
-          </button>
-          <button
-            className="option danger"
-            onClick={() => {
-              remove([active.id]);
-              close();
-            }}
-          >
-            <Trash2 />
-            {del}
-          </button>
-        </Modal>
+      {panel === "source" && <SourcePanel {...dialog} boards={boards} />}
+      {panel === "columns" && (
+        <ColumnsPanel
+          {...dialog}
+          pair={pair}
+          visible={visible}
+          show={(visible) =>
+            patch({
+              visible,
+              sort:
+                s.sort && visible.includes(s.sort.column) ? s.sort : undefined,
+            })
+          }
+        />
       )}
+      {typeof panel === "object" &&
+        ("slot" in panel ? (
+          <BoardPanel
+            {...dialog}
+            pair={pair}
+            slot={panel.slot}
+            items={chartItems}
+            boards={boards}
+            choose={(k) => changeBoard(panel.slot, k)}
+          />
+        ) : (
+          <ManagePanel
+            {...dialog}
+            item={panel.item}
+            settings={s}
+            patch={patch}
+            remove={() => remove([panel.item.id])}
+          />
+        ))}
       {panel === "remove" && (
         <Modal
-          title={
-            t("从自选中移除 ", "Remove from watchlist · ") +
-            selected.length +
-            t(" 项？", "?")
-          }
-          close={close}
-        >
-          <button
-            className="secondary danger"
-            onClick={() => {
-              remove(selected);
-              close();
-            }}
-          >
-            {t("确认移除", "Confirm removal")}
-          </button>
-        </Modal>
-      )}
-      {(panel === "compare" || panel === "shared") && (
-        <Modal
-          wide
-          title={
-            panel === "shared"
-              ? t("分享的对比", "Shared comparison")
-              : t("模型能力对比", "Model comparison")
-          }
-          close={close}
-        >
-          {chosen.length ? (
-            <>
-              <ScoreComparison items={chosen} t={t} colors={colors} expanded />
-              <details className="comparison-details">
-                <summary>
-                  {t("查看排名、价格与详细数据", "Ranks, pricing and details")}
-                </summary>
-                <WatchTable items={chosen} visible={initial} t={t} />
-                <p>{priceNote}</p>
-              </details>
-              {panel === "shared" && (
-                <button
-                  className="primary"
-                  onClick={() => {
-                    include(shared);
-                    close();
-                  }}
-                >
-                  {t("加入我的自选", "Add to my watchlist")}
-                </button>
-              )}
-            </>
-          ) : (
-            <p>
-              {t(
-                "链接中的模型已失效或无法唯一匹配",
-                "No unambiguous models available",
-              )}
-            </p>
+          {...dialog}
+          title={t(
+            "从自选移除 " + selected.length + " 个模型？",
+            "Remove " + selected.length + " from watchlist?",
           )}
+        >
+          <p className="hint">
+            {chosen.map((m) => modelLabel(m, t)).join(" · ")}
+          </p>
+          <div className="dialog-actions">
+            <button className="plain" onClick={close}>
+              {t("取消", "Cancel")}
+            </button>
+            <button
+              className="secondary danger"
+              onClick={() => remove(selected)}
+            >
+              {t("确认移除", "Remove")}
+            </button>
+          </div>
         </Modal>
       )}
       {panel === "copy" && (
-        <Modal title={t("请手动复制", "Copy manually")} close={close}>
+        <Modal {...dialog} title={t("请手动复制", "Copy manually")}>
           <textarea
             readOnly
-            onFocus={(e) => e.target.select()}
             value={manual}
+            onFocus={(e) => e.target.select()}
           />
         </Modal>
       )}
-      {panel === "source" && (
-        <Modal title={source} close={close}>
-          <div className="notes">
-            <p>
-              <a href="https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset">
-                Arena
-              </a>{" "}
-              ·{" "}
-              <a href="https://creativecommons.org/licenses/by/4.0/">
-                CC BY 4.0
-              </a>
+      {panel === "expired" && (
+        <Modal {...dialog} title={t("暂缺的型号", "Unavailable models")}>
+          <p className="hint">
+            {t(
+              "这些 ID 暂时没有对应数据，原型号再次上榜时会自动恢复。",
+              "These IDs will return when their exact model reappears.",
+            )}
+          </p>
+          {s.unavailable.map((id) => (
+            <p className="hint" key={id}>
+              {id}
             </p>
-            <p>
-              {t(
-                "选取 overall，按厂商和模型名对齐，分数取整，排名变化按同榜上期计算。▲ 上升，▼ 下降，· 持平，— 缺失。",
-                "Overall rows joined by vendor and name. Scores rounded. ▲ up, ▼ down, · unchanged, — unavailable.",
-              )}
-            </p>
-            {(["text", "code"] as const).map((k) => (
-              <p key={k}>
-                {k === "text"
-                  ? t("文本（风格控制）", "Text (style control)")
-                  : t(
-                      "WebDev（网页开发，非通用编程）",
-                      "WebDev (web development only)",
-                    )}
-                <br />
-                {boards[k].date} · {t("上期", "Previous")}{" "}
-                {boards[k].previousDate ?? "—"}
-              </p>
-            ))}
-            <p>
-              <a href="https://openrouter.ai/api/v1/models">OpenRouter</a> ·{" "}
-              {priceNote}
-              {t(
-                "，仅匹配明确型号，非实际账单。上下文单位为 Token。",
-                " for exact matches only. Context in tokens.",
-              )}
-            </p>
-            <small>
-              {t("快照生成于", "Snapshot generated")} {boards.text.fetchedAt}
-            </small>
-          </div>
+          ))}
+          <button
+            className="plain danger"
+            onClick={() => {
+              patch({ unavailable: [] });
+              close();
+            }}
+          >
+            {t("清除这些记录", "Forget these IDs")}
+          </button>
         </Modal>
       )}
-      {notice && <aside role="status">{notice}</aside>}
+      {notice && (
+        <aside className="toast" role="status">
+          <Check />
+          {notice.text}
+          {notice.undo && (
+            <button
+              onClick={() => {
+                notice.undo?.();
+                notify(undefined);
+              }}
+            >
+              {t("撤销", "Undo")}
+            </button>
+          )}
+        </aside>
+      )}
     </>
   );
 }

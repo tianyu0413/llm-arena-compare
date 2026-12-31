@@ -1,37 +1,60 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
+import type { Lang } from "@/lib/watch";
+
 export function Modal({
   title,
   close,
   children,
+  t,
   wide = false,
+  className = "",
 }: {
   title: string;
   close: () => void;
-  children: React.ReactNode;
+  children: ReactNode;
+  t: Lang;
   wide?: boolean;
+  className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const outside = useRef(false);
+  const id = useId();
   useEffect(() => {
-    const d = ref.current!;
-    d.showModal();
-    d.querySelector<HTMLInputElement>("input[type=search]")?.focus();
-    return () => d.close();
+    const dialog = ref.current!;
+    const opener = document.activeElement;
+    dialog.showModal();
+    dialog.querySelector<HTMLInputElement>("input[type=search]")?.focus();
+    return () => {
+      dialog.close();
+      if (opener instanceof HTMLElement && opener.isConnected)
+        opener.focus({ preventScroll: true });
+    };
   }, []);
   return (
     <dialog
-      className={wide ? "wide" : ""}
       ref={ref}
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === ref.current) close();
+      className={(wide ? "wide " : "") + className}
+      aria-labelledby={id}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
       }}
-      aria-label={title}
+      onPointerDown={(e) => {
+        outside.current = e.target === ref.current;
+      }}
+      onClick={(e) => {
+        if (outside.current && e.target === ref.current) close();
+      }}
     >
       <section>
         <div className="dialogtitle">
-          <h2>{title}</h2>
-          <button aria-label="关闭 Close" onClick={close}>
+          <h2 id={id}>{title}</h2>
+          <button
+            className="icon"
+            aria-label={t("关闭", "Close")}
+            onClick={close}
+          >
             <X />
           </button>
         </div>

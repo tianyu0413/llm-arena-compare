@@ -21,7 +21,7 @@
     "start": "next start",
     "lint": "eslint .",
     "check": "npm run lint && npm run build",
-    "snapshot": "node scripts/update.mjs",
+    "snapshot": "node --experimental-strip-types scripts/update.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "test:browser": "node tests/browser.mjs"
   },

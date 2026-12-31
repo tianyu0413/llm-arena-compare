@@ -1,0 +1,298 @@
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  CornerUpLeft,
+  Pin,
+  Trash2,
+} from "lucide-react";
+import { kinds, type Kind } from "@/lib/arena";
+import {
+  columns,
+  labels,
+  boardMeaning,
+  boardTitle,
+  modelLabel,
+  initialColumns,
+  type Boards,
+  type Column,
+  type Item,
+  type Lang,
+  type Pair,
+} from "@/lib/watch";
+import { moved, type Settings } from "@/lib/preferences";
+import { Modal } from "./Modal";
+
+type Common = { close: () => void; t: Lang };
+
+export function BoardPanel({
+  pair,
+  slot,
+  items,
+  boards,
+  choose,
+  t,
+  close,
+}: Common & {
+  pair: Pair;
+  slot: 0 | 1;
+  items: Item[];
+  boards: Boards;
+  choose: (kind: Kind) => void;
+}) {
+  return (
+    <Modal
+      {...{ t, close }}
+      title={t("选择对比维度", "Choose a dimension")}
+      className="board-dialog"
+    >
+      <p className="hint">
+        {t(
+          "右侧为本组上榜数量，可随时切换。",
+          "Coverage for this group appears on the right.",
+        )}
+      </p>
+      <div className="board-options">
+        {kinds.map((k) => {
+          const hits = items.filter((m) => m[k]).length;
+          return (
+            <button
+              key={k}
+              data-board-option={k}
+              className="option"
+              aria-pressed={k === pair[slot]}
+              onClick={() => choose(k)}
+            >
+              <span>
+                <b>{boardTitle(t, k)}</b>
+                {k === "code" && (
+                  <span className="light-text">{t(" · WebDev", "")}</span>
+                )}
+                {boards[k].stale && (
+                  <small className="warning">
+                    {t("超过 7 天", "Over 7 days old")}
+                  </small>
+                )}
+                <small>{boardMeaning(t, k)}</small>
+              </span>
+              <span className="coverage">
+                {hits} / {items.length}
+              </span>
+              {pair[slot] === k ? (
+                <Check />
+              ) : pair[1 - slot] === k ? (
+                <CornerUpLeft aria-label={t("交换", "Swap")} />
+              ) : (
+                <span className="placeholder" />
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </Modal>
+  );
+}
+
+export function ColumnsPanel({
+  visible,
+  pair,
+  show,
+  t,
+  close,
+}: Common & {
+  visible: Column[];
+  pair: Pair;
+  show: (columns: Column[]) => void;
+}) {
+  const names = labels(t, pair);
+  return (
+    <Modal {...{ t, close }} title={t("显示列", "Visible columns")}>
+      <div className="choices">
+        {columns.map((c) => (
+          <label key={c}>
+            <input
+              type="checkbox"
+              checked={visible.includes(c)}
+              disabled={visible.length === 1 && visible[0] === c}
+              onChange={() =>
+                show(
+                  columns.filter((k) =>
+                    k === c ? !visible.includes(k) : visible.includes(k),
+                  ),
+                )
+              }
+            />
+            {names[c]}
+          </label>
+        ))}
+      </div>
+      <div className="dialog-actions">
+        <button className="plain" onClick={() => show(initialColumns)}>
+          {t("恢复默认", "Reset")}
+        </button>
+        <button className="primary" onClick={close}>
+          {t("完成", "Done")}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+export function ManagePanel({
+  item,
+  settings,
+  patch,
+  remove,
+  t,
+  close,
+}: Common & {
+  item: Item;
+  settings: Settings;
+  patch: (values: Partial<Settings>) => void;
+  remove: () => void;
+}) {
+  const { id } = item,
+    { pins } = settings;
+  const pinned = pins.includes(id);
+  function update(values: Partial<Settings>) {
+    patch({ ...values, sort: undefined });
+    close();
+  }
+  const up = moved(settings, id, -1),
+    down = moved(settings, id, 1);
+  return (
+    <Modal
+      {...{ t, close }}
+      title={modelLabel(item, t)}
+      className="small-dialog"
+    >
+      <button
+        className="option"
+        onClick={() =>
+          update({
+            pins: pinned ? pins.filter((x) => x !== id) : [id, ...pins],
+          })
+        }
+      >
+        <Pin />
+        {pinned ? t("取消置顶", "Unpin") : t("置顶", "Pin")}
+      </button>
+      <button
+        className="option"
+        disabled={!up}
+        onClick={() => update({ watch: up })}
+      >
+        <ArrowUp />
+        {t("上移", "Move up")}
+      </button>
+      <button
+        className="option"
+        disabled={!down}
+        onClick={() => update({ watch: down })}
+      >
+        <ArrowDown />
+        {t("下移", "Move down")}
+      </button>
+      {settings.sort && (
+        <p className="hint">
+          {t(
+            "移动或置顶会切回手动排序。",
+            "Moving or pinning returns to manual order.",
+          )}
+        </p>
+      )}
+      <button className="option danger" onClick={remove}>
+        <Trash2 />
+        {t("从自选移除", "Remove from watchlist")}
+      </button>
+    </Modal>
+  );
+}
+
+const source = "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset";
+export function SourcePanel({ boards, t, close }: Common & { boards: Boards }) {
+  const { fetchedAt, revision } = boards.text;
+  return (
+    <Modal
+      {...{ t, close }}
+      title={t("数据与方法", "Data & methods")}
+      className="source-dialog"
+    >
+      <p>
+        <a href={source + "/tree/" + revision} target="_blank" rel="noreferrer">
+          Arena ↗
+        </a>{" "}
+        ·{" "}
+        <a
+          href="https://creativecommons.org/licenses/by/4.0/"
+          target="_blank"
+          rel="noreferrer"
+        >
+          CC BY 4.0
+        </a>
+      </p>
+      <p>
+        {t(
+          "Arena 分数反映对话或作品的两两偏好。文本各分类和视觉榜采用风格控制。仅在同一榜单内比较，微小分差未必代表稳定优势。",
+          "Arena scores reflect pairwise preferences. Text categories and Vision use style control. Compare within a board only. Small differences may be noise.",
+        )}
+      </p>
+      <div className="source-grid">
+        <div>{t("榜单", "Board")}</div>
+        <div>{t("发布日期", "Release")}</div>
+        <div>{t("上期", "Previous")}</div>
+        <div>{t("条数", "Rows")}</div>
+        {kinds.map((k) => {
+          const b = boards[k];
+          return (
+            <div
+              className="data-row"
+              key={k}
+              title={b.config + " / " + b.category}
+            >
+              <b>{boardTitle(t, k)}</b>
+              <span className={b.stale ? "warning" : ""}>{b.date}</span>
+              <span>
+                {b.previousDate ?? "—"}
+                {b.historySource === "snapshot" ? "*" : ""}
+              </span>
+              <span>{b.models.length}</span>
+            </div>
+          );
+        })}
+      </div>
+      <p>
+        {t(
+          "保留官方排名，取同榜上一期排名减本期排名。正值为上升，— 表示缺失。模型按厂商、完整版本和档位匹配，重名冲突单列。分数和分差按一位小数展示。",
+          "Ranks are from Arena. Positive change means the rank improved since the previous release. A dash means unavailable. Matching requires provider, full version and effort. Ambiguous rows stay separate. Scores and gaps use one decimal place.",
+        )}
+      </p>
+      {kinds.some((k) => boards[k].historySource === "snapshot") && (
+        <p>
+          {t(
+            "* 上期采用上次有效快照。",
+            "* Prior rank from the earlier valid local snapshot.",
+          )}
+        </p>
+      )}
+      <p>
+        <a
+          href="https://openrouter.ai/api/v1/models"
+          target="_blank"
+          rel="noreferrer"
+        >
+          OpenRouter ↗
+        </a>{" "}
+        ·{" "}
+        {t(
+          "基础价为每百万 Token 的美元参考价。长输入、缓存与路由可能改变费用。上下文为路由报告的 Token 上限。",
+          "Base prices are in USD per million tokens. Long prompts, caching and routing can change costs. Context is the route’s reported token limit.",
+        )}
+      </p>
+      <small>
+        {t("快照采集时间", "Fetched")}{" "}
+        {fetchedAt.slice(0, 16).replace("T", " ")} UTC
+      </small>
+    </Modal>
+  );
+}

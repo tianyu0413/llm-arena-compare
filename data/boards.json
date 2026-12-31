@@ -1,0 +1,9 @@
+{
+  "text": { "config": "text_style_control", "category": "overall" },
+  "coding": { "config": "text_style_control", "category": "coding" },
+  "math": { "config": "text_style_control", "category": "math" },
+  "chinese": { "config": "text_style_control", "category": "chinese" },
+  "hard": { "config": "text_style_control", "category": "hard_prompts" },
+  "vision": { "config": "vision_style_control", "category": "overall" },
+  "code": { "config": "webdev", "category": "overall" }
+}
