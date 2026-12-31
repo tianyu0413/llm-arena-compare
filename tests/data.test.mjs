@@ -446,6 +446,42 @@ test("damaged files require complete online data to rebuild, never a guessed com
   assert.equal(firstSync.code.models[0].change, null);
 });
 
+test("a cached score must fit the same rounded interval saved by the producer", async () => {
+  const snapshot = await collect(undefined, makeSource());
+  const tuple = snapshot.boards.text.rows[0];
+  for (const score of [1300.42, 1300.45, 1300.46, -0.04, -1.55, 1.15, 0]) {
+    const rounded = score.toFixed(1);
+    tuple[2] = score;
+    tuple[3] = rounded + "–" + rounded;
+    assert.equal(decodeSnapshot(snapshot).text.models[0].score, score);
+  }
+  for (const [score, interval] of [
+    [13004.2, "1299.0–1302.0"],
+    [1300.42, "1302.0–1299.0"],
+    [1300.42, "1300.5–1302.0"],
+    [1300.46, "1299.0–1300.4"],
+    [-10, "-9.0–-8.0"],
+    [1e308, "0.0–1.0"],
+    [1300.42, "1299.0–9007199254740992.0"],
+  ]) {
+    tuple[2] = score;
+    tuple[3] = interval;
+    assert.throws(() => decodeSnapshot(snapshot), /Invalid Arena snapshot/);
+  }
+});
+
+test("an ambiguous identity cannot reappear on another board in the cache", async () => {
+  const snapshot = await collect(undefined, makeSource());
+  const index = snapshot.catalog.findIndex((model) => !model.router);
+  assert.ok(index >= 0);
+  snapshot.catalog[index].ambiguous = true;
+  for (const board of Object.values(snapshot.boards)) {
+    const entry = board.rows.find(([i]) => i === index);
+    entry[5] = null;
+  }
+  assert.throws(() => decodeSnapshot(snapshot), /Invalid Arena snapshot/);
+});
+
 test("bad network or storage payloads are rejected before UI fallback storage is updated", async () => {
   const good = await collect(undefined, makeSource());
   const mutations = [
@@ -455,11 +491,18 @@ test("bad network or storage payloads are rejected before UI fallback storage is
     (data) => (data.boards.coding.rows[1][0] = 0),
     (data) => (data.boards.text.rows[0][2] = null),
     (data) => (data.boards.text.rows[0][5] = 0.2),
+    (data) => (data.boards.text.rows[0][5] = Number.MAX_SAFE_INTEGER),
     (data) => (data.boards.text.rows[0][4] = -1),
     (data) => (data.boards.text.date = "2025-02-30"),
     (data) => (data.boards.text.previousDate = date),
     (data) => (data.boards.text.historySource = null),
     (data) => (data.catalog[0].priceInput = "0"),
+    (data) => {
+      for (const m of data.catalog) {
+        m.priceInput = m.priceOutput = m.context = null;
+        delete m.router;
+      }
+    },
     (data) =>
       (data.catalog[0].priceTiers = [
         { minPromptTokens: -5, priceInput: "1", priceOutput: "2" },

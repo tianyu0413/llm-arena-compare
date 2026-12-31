@@ -336,6 +336,22 @@ async function failures(raw) {
   assert.deepEqual(await names(page), before);
   await save(page, "invalid-response");
   await page.unroute(path);
+  // Test-only corruption: all rows and dates are present, but a score
+  // contradicts its published interval. Do not replace the verified copy.
+  const inconsistent = structuredClone(raw);
+  const row = inconsistent.boards.text.rows[0];
+  row[2] = Number(row[3].split("–")[1]) + 1000;
+  await page.route(path, (r) => r.fulfill({ json: inconsistent }));
+  await page.reload();
+  await page.getByText(/更新失败/).waitFor();
+  assert.deepEqual(await names(page), before);
+  const cached = await page.evaluate(
+    async () =>
+      (await (await caches.match("/api/arena")).json()).boards.text.rows[0],
+  );
+  assert.deepEqual(cached, raw.boards.text.rows[0]);
+  await save(page, "inconsistent-response");
+  await page.unroute(path);
   // A simulated stale replica must not overwrite a fresher local cache.
   const stale = structuredClone(raw);
   const board = stale.boards.text;
@@ -382,6 +398,21 @@ async function failures(raw) {
   assert.ok(await aged.isVisible());
   await save(page, "online-stale");
   assert.deepEqual(await names(page), before);
+  // If the *only* local copy is inconsistent, wait for a valid response.
+  await page.evaluate(async (corrupt) => {
+    const cache = await caches.open("llm-arena-compare-v1");
+    await cache.put("/api/arena", Response.json(corrupt));
+  }, inconsistent);
+  await page.route(path, (r) => r.abort("internetdisconnected"));
+  await page.reload();
+  await page.getByText("暂时无法读取榜单").waitFor();
+  assert.deepEqual(await names(page), []);
+  await save(page, "inconsistent-cache");
+  await page.unroute(path);
+  await btn(page, "重试").click();
+  await ready(page);
+  assert.deepEqual(await names(page), before);
+  await save(page, "cache-restored");
   await context.close();
 }
 // Real scores and IDs, with test-only response versions. A successful retry

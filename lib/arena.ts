@@ -169,6 +169,22 @@ function identity(m: unknown): Identity {
   return m as Identity;
 }
 
+// The snapshot stores the original score and bounds formatted to one
+// decimal place. Apply the producer's rounding before checking containment,
+// including negative scores and intervals that round to a single value.
+function withinInterval(score: number, ci: unknown) {
+  if (typeof ci !== "string" || !/^-?\d+\.\d–-?\d+\.\d$/.test(ci)) return false;
+  const tenths = (value: string) => Number(value.replace(".", ""));
+  const [lower, upper] = ci.split("–").map(tenths);
+  const estimate = tenths(score.toFixed(1));
+  return (
+    Number.isSafeInteger(lower) &&
+    Number.isSafeInteger(upper) &&
+    lower <= estimate &&
+    estimate <= upper
+  );
+}
+
 // A malformed response must never replace the client's last valid cache.
 // The same decoder handles the network, offline storage and legacy API routes.
 export function decodeSnapshot(
@@ -191,6 +207,9 @@ export function decodeSnapshot(
   );
   const catalog = raw.catalog.map(identity);
   check(new Set(catalog.map((m) => m.id)).size === catalog.length);
+  // Match the producer before removing expired quotes. A valid older
+  // snapshot can still provide scores after its last route expires.
+  check(catalog.some((m) => m.priceInput && m.priceOutput));
   const routes = catalog.filter((m) => m.router).map((m) => m.router);
   check(new Set(routes).size === routes.length);
   // Verify every raw identity first. Leave the historical file untouched.
@@ -235,17 +254,18 @@ export function decodeSnapshot(
         Number.isSafeInteger(index) &&
           catalog[index] &&
           !seen.has(index) &&
+          (!catalog[index].ambiguous || !used.has(index)) &&
           Number.isSafeInteger(rank) &&
           rank > 0 &&
           rank <= b.rows.length &&
           Number.isFinite(score) &&
-          typeof ci === "string" &&
-          /^-?\d+\.\d–-?\d+\.\d$/.test(ci) &&
+          withinInterval(score, ci) &&
           (votes === null || (Number.isSafeInteger(votes) && votes >= 0)) &&
           (change === null ||
             (b.previousDate &&
               !catalog[index].ambiguous &&
               Number.isSafeInteger(change) &&
+              Number.isSafeInteger(rank + change) &&
               rank + change > 0)),
       );
       seen.add(index);
