@@ -178,6 +178,12 @@ export async function verifySticky({ browser, base, raw, save }) {
       await settle();
       await bottom();
       assert.equal(await get(".sheet[data-fits] th[data-column]").count(), 9);
+      const clipped = await get(
+        "thead [data-gap-column=true] button",
+      ).evaluateAll((buttons) =>
+        buttons.some((button) => button.scrollHeight > button.clientHeight + 1),
+      );
+      assert.equal(clipped, false, "Score heading clipped at " + width);
       await save(page, "sticky-all-columns-zh-" + width);
     }
     assert.deepEqual(errors, []);

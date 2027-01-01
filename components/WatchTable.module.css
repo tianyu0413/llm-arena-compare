@@ -276,6 +276,11 @@
     line-height: 1.25;
   }
   .sheet [data-gap-column="true"] .sort {
+    /* When all columns are enabled a board name can take two lines
+       above the distance label. Keep all three inside the sticky header. */
+    height: auto;
+    min-height: 37px;
+    padding-block: 5px;
     display: grid;
     grid-template-columns: auto auto;
     grid-template-rows: auto auto;
