@@ -80,7 +80,10 @@ export async function verifySelection({ browser, base, raw, save }) {
       await locator("dialog [data-solo]").getAttribute("data-solo"),
       picks[0],
     );
-    assert.equal(await locator("dialog [data-solo-board]").count(), 7);
+    assert.equal(
+      await locator("dialog [data-solo-board]").count(),
+      Object.keys(raw.boards).length,
+    );
     await save(page, "selected-last-profile");
     await tap(action("关闭"));
     assert.ok(
@@ -91,7 +94,7 @@ export async function verifySelection({ browser, base, raw, save }) {
     await bar();
     await action("对比中 3 项，返回全部模型").waitFor();
     await save(page, "selected-price-toolbar");
-    await tap(action("七榜对比"));
+    await tap(action("八榜对比"));
     await locator("dialog [data-mode]").waitFor();
     // Three long model names start in the compact leaders view on phones.
     if (await action("并排对比").isVisible()) {

@@ -18,6 +18,7 @@ import {
   examplesFor,
   legacyPair,
   labels,
+  value,
   modelLabel,
   resolveIds,
 } from "../lib/watch.ts";
@@ -290,4 +291,23 @@ test("new local defaults and shares keep low, high and explicit references disti
     assert.equal(parseShared(url.search, all).baseline, baseline);
   }
   assert.equal(parseShared("?board=code&models=lab/a,lab/b", all).baseline, "");
+});
+
+test("Agent sessions follow the active board in columns, links and exports", () => {
+  const model = {
+    ...all.get(a),
+    agent: { rank: 1, score: 1250.22, votes: null, sessions: 5678 },
+  };
+  for (const pair of [["agent", "coding"], ["text", "agent"]]) {
+    const column = pair[0] === "agent" ? "tv" : "wv";
+    assert.equal(labels(zh, pair)[column], "Agent 会话数");
+    assert.equal(value(model, column, pair), 5678);
+    const link = linkFor("https://example.org/", [a, b], { pair, baseline: a });
+    assert.deepEqual(parseShared(new URL(link).search, all).pair, pair);
+    const csv = exportText([model], false, undefined, pair);
+    assert.match(csv, /Agent capability sessions/);
+    assert.doesNotMatch(csv, /Agent capability votes/);
+    assert.match(csv, /"5678"/);
+    assert.match(exportText([model], true, undefined, pair), /1250\.2/);
+  }
 });

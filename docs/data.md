@@ -6,7 +6,7 @@
 
 [Arena 官方数据集](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) 按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 发布。本站筛选指定榜单，整理模型标识，计算同榜分差和名次变化，另行匹配 [OpenRouter](https://openrouter.ai/api/v1/models) 的参考价格与上下文。模型自身的许可与数据集许可分开记录。
 
-Arena 汇总用户成对比较的偏好。[数据卡](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/blob/8226a72a031d8136aab7123fcb36842d9796a4ca/README.md) 记载，2024 年 1 月改用 Bradley–Terry，2025 年 5 月文本、视觉默认启用风格控制，同年 7 月引入频率重加权。票数是该模型参与的对战次数，无法据此推出与某一对手的胜率。榜单样本、题型和参赛模型不同，分数只在同一榜单、同一期内比较，不做跨榜加总。小分差可能落在估计误差内。本站保留原始分数、官方排名、置信区间与票数。
+除 Agent 外，所选榜单汇总用户成对比较的偏好。[数据卡](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/blob/8226a72a031d8136aab7123fcb36842d9796a4ca/README.md) 记载，2024 年 1 月改用 Bradley–Terry，2025 年 5 月文本、视觉默认启用风格控制，同年 7 月引入频率重加权。票数是该模型参与的对战次数，无法据此推出与某一对手的胜率。榜单样本、题型和参赛模型不同，分数只在同一榜单、同一期内比较，不做跨榜加总。小分差可能落在估计误差内。本站保留原始分数、官方排名、置信区间与票数或会话数。
 
 ## 选了哪些榜单
 
@@ -21,14 +21,17 @@ Arena 汇总用户成对比较的偏好。[数据卡](https://huggingface.co/dat
 | 困难提示 | text_style_control | hard_prompts | 28 / 24 | 6 | 437 | 434 |
 | 视觉理解 | vision_style_control | overall | 28 / 23 | 3 | 181 | 179 |
 | WebDev | webdev | overall | 29 / 28 | 12 | 180 | 176 |
+| Agent 能力 | agent_capability | overall | 28 / 23 | 14 | 82 | 80 |
+
+Agent 采用 [官方整体能力指数](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/viewer/agent_capability/latest)（`index_score`），样本量为会话数（`session_count`）。指数不能换算为任务成功率，与单独发布的 `agent` IPS 估计分开。它有独立的柱图刻度。仅将厂商、完整型号与档位一致且无歧义的结果并排展示。不同任务的工具、环境和配置仍可影响结果。
 
 默认并列综合文本和编程问答，覆盖广，适合日常对话与开发选型。编程问答衡量相关提示下的回答偏好，不能据此推出代码通过率。网页开发另用 WebDev 看作品偏好。数学、中文、困难提示分别聚焦题型、语言、难度，困难提示无法单独测量推理能力。视觉面向图像输入。子集与综合榜可能共享对战样本。
 
-此次复核用同一修订的 Parquet 分别检查 `latest` 与 `full`，七榜共 2,492 条记录，包含 524 个独立条目。逐项核对模型、日期、排名、票数、分数、区间和上期变化。以上为核查时点记录，实际数据以页面日期和接口中的 `revision` 为准。
+此次复核用同一修订的 Parquet 分别检查 `latest` 与 `full`，八榜共 2,574 条记录，包含 535 个独立条目。逐项核对模型、日期、排名、票数、分数、区间和上期变化。以上为核查时点记录，实际数据以页面日期和接口中的 `revision` 为准。
 
 ## 其他官方数据为什么未列入
 
-核查范围包括下列项目和已采用的三种配置，共 26 个配置的 `latest` 与 `full`。行数取各自 `overall`，子分类另行标明。
+核查范围包括下列项目和已采用的四种配置，共 26 个配置的 `latest` 与 `full`。行数取各自 `overall`，子分类另行标明。
 
 - `text` 与 `vision` 是未经风格控制的版本，分别 437 和 181 行，避免重复呈现。文本共有 29 个类别。指令遵循 436、多轮 434、创意写作 434、专家 385 及其他语言、行业、长度和排除平票等切片先不占用常用选项。视觉另有 OCR、图表、作业等子类，WebDev 另有 HTML、React 与看图建站等任务。
 - `text_factuality` 有 206 行，12 月 28 日发布。数据卡未说明该配置如何核验事实和生成标签，原始 `rating` 与 `vote_count` 不能直接解读为事实准确率。未取得可核实的补充方法文档，暂缓纳入。
@@ -38,7 +41,7 @@ Arena 汇总用户成对比较的偏好。[数据卡](https://huggingface.co/dat
 
 ## 标识、名次和价格
 
-- 用厂商和完整型号生成稳定 ID，只规范大小写及首尾空白。保留版本、日期、加号、推理档位和执行配置。若某榜有相同厂商与型号的多行，逐条隔离，其他榜相同名称的单行也不跨榜合并。本期涉及 Qwen3.8-27B 和 GPT-5.3-Codex (Codex Harness)，共 11 个单榜条目。冲突条目不配价、不计算变化，保留旧版同一发布日期的标识。无法确认身份延续时让旧项过期。
+- 用厂商和完整型号生成稳定 ID，只规范大小写及首尾空白。保留版本、日期、加号、推理档位和执行配置。若某榜有相同厂商与型号的多行，逐条隔离，其他榜相同名称的单行也不跨榜合并。本期涉及 Qwen3.8-27B 和 GPT-5.3-Codex (Codex Harness)，共 12 个单榜条目。冲突条目不配价、不计算变化，保留旧版同一发布日期的标识。无法确认身份延续时让旧项过期。
 - 名次变化为同榜对照日的官方名次减本期官方名次，正数表示上升。只在同一配置、同一类别且双方均能唯一识别时计算。新入榜、歧义或缺少可靠历史均为 `null`，真实未变为 0。正式历史来自 `full`，不可用时可使用本地较旧有效快照，分别标为 `historySource: "full"` 和 `"snapshot"`，显示实际对照日期。采用上次有效快照时可能跨越多期。
 - [OpenRouter 公开模型接口](https://openrouter.ai/api/v1/models) 与榜单同批抓取，`fetchedAt` 为整批完成时间。按厂商和型号匹配唯一标准路由。识别明确的厂商别名，保留所有型号限定，排除动态别名、过期路由、批处理与免费变体。仅取文本 `pricing.prompt`、`pricing.completion`，分别乘一百万，单位为美元 / 百万 Token。缺失、非正或异常单价记为未知。
 - `context_length` 仅表示模型目录中的上下文上限。同价端点的上限可能更低。2026-12-31 UTC 核对时，DeepSeek-V3 的目录上限为 163,840 Token，输入和输出参考价分别为 0.2574 和 1.0287 美元 / 百万 Token。[该价对应的 StreamLake 标准端点](https://openrouter.ai/api/v1/models/deepseek/deepseek-chat-v3/endpoints) 标注的上限为 128,000 Token。端点和报价会随时间变化。
@@ -57,7 +60,7 @@ Arena 汇总用户成对比较的偏好。[数据卡](https://huggingface.co/dat
 - 更新时若路由已到期、别名的实际版本变动、出现多个候选、或多个 Arena 型号指向同一路由或同一实际版本，相关价格和上下文均回退为未知，榜单记录保留。新增人工映射前应核对服务方、完整型号、版本及档位，再运行回归测试。
 - OpenRouter SDK 的 `esm/models/model.d.ts` 将 `expiration_date` 解释为路由可能被移除的日期。快照用 `routerExpiry` 保存该预告。为避免推荐可能失效的价格，读取快照时从当日 UTC 零时起隐藏路由、全部价格和上下文。榜单身份与名次照常保留。此规则无法预知快照生成后新增或变更的预告。
 
-2026-12-31 复核时，524 个独立条目中有 99 个具备完整参考价和上下文，分别对应 99 条互异的标准路由及实际版本。其中 4 条含到期预告。其余条目缺报价并不代表免费。以下为同批核对的全部长输入阶梯，单位为美元 / 百万文本 Token，后续变化以实际快照为准。
+2027-01-01 复核时，535 个独立条目中有 100 个具备完整参考价和上下文，分别对应 100 条互异的标准路由及实际版本。其中 5 条含到期预告。其余条目缺报价并不代表免费。以下为同批核对的全部长输入阶梯，单位为美元 / 百万文本 Token，后续变化以实际快照为准。
 
 | 模型 | 基础输入 / 输出 | 输入超过的阈值（Token） | 阶梯输入 / 输出 |
 | --- | ---: | ---: | ---: |
@@ -78,14 +81,14 @@ Arena 汇总用户成对比较的偏好。[数据卡](https://huggingface.co/dat
 1. [配置表](../data/boards.json) 决定每榜的配置和类别。通过 [HF filter](https://huggingface.co/docs/dataset-viewer/filter) 每页读取至多 100 行，校验 `x-revision`、总数、页长、索引、日期、截断标志、类别、名次和指标。历史先按发布日期降序找上期，再按日期完整读回。请求超时为 30 秒，最多尝试三次。
 2. 当期缺页、同批版本不一致、日期倒退、同日行数减少、关键指标无效或价格源失败时退出并保留旧文件。历史取数失败或落后于已知发布时，如果本地已有同日榜单则保留原文件，有较旧有效榜单则用它作对照并标出快照日期。首次同步无历史时可保留当期分数并显示未知变化。
 3. OpenRouter 目前一次返回完整模型目录。本次共 489 条，`total_count` 与条数一致，`links.next` 为 `null`。如果这些字段缺失、接口改为分页、条数不符、路由 ID 缺失或重复，更新会停止并保留旧文件。请根据官方接口的最新说明核实变化再更新脚本。
-4. 历史回退前先校验本地数据。旧文件损坏时只允许七榜当期及历史全部通过在线验证后重建。写入前使用与客户端相同的解码器检查数据，再用同目录临时文件原子替换。
-5. `/api/arena` 返回一次性聚合数据，目录去重，各榜元组依次为目录索引、排名、分数、区间、票数、变化。`/api/arena/text` 和 `/api/arena/code` 保留旧接口，后者始终指 WebDev。按 UTC 日历计算，超过七天的榜单标为陈旧。
+4. 历史回退前先校验本地数据。旧文件损坏时只允许八榜当期及历史全部通过在线验证后重建。写入前使用与客户端相同的解码器检查数据，再用同目录临时文件原子替换。
+5. `/api/arena` 返回一次性聚合数据，目录去重，各榜元组依次为目录索引、排名、分数、区间、票数、变化。Agent 的票数为 null，追加第七项会话数。`/api/arena/text` 和 `/api/arena/code` 保留旧接口，后者始终指 WebDev。按 UTC 日历计算，超过七天的榜单标为陈旧。
 
 ## English summary
 
-Arena publishes the [leaderboard dataset](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We select seven boards, preserve official ranks and ratings, identify models conservatively and derive gaps and rank movements. Compare scores within a single board and release. Human preference ratings do not establish code pass rates, factual accuracy or a decisive lead from a small difference.
+Arena publishes the [leaderboard dataset](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We select eight boards, preserve official ranks and ratings, identify models conservatively and derive gaps and rank movements. Compare scores within a single board and release. Human preference ratings do not establish code pass rates, factual accuracy or a decisive lead from a small difference.
 
-General text and coding prompts are the defaults. Math, Chinese, hard prompts, vision and WebDev are optional. Hard prompts cover multiple abilities. WebDev measures web development specifically. Agent IPS and index scores use different methods. The public data card did not establish what the factuality labels measure.
+General text and coding prompts are the defaults. Agent capability, Math, Chinese, hard prompts, vision and WebDev are optional. Hard prompts cover multiple abilities. WebDev measures web development specifically. Agent uses the overall index_score from agent_capability with its own scale. The seventh field of each Agent row counts sessions. Votes remain null. The index cannot be read as a success rate. The public data card did not establish what the factuality labels measure.
 
 The table above records the 2026-12-31 audit. Each change equals the rank on the comparison date minus the current rank. The usual comparison is the preceding release. A dated local fallback is marked separately and may span several releases. Missing or ambiguous data remains unknown. [OpenRouter](https://openrouter.ai/api/v1/models) supplies reference USD per million text tokens, explicit long-input tiers and model context limits. The [reviewed routing table](../data/router-aliases.json) preserves dated releases and checks canonical versions. If multiple Arena identities would share a route or a canonical target, all matching quotes are withheld.
 
@@ -93,6 +96,6 @@ The model catalog’s `context_length` is an upper bound. On 2026-12-31 UTC, Dee
 
 Base rates reflect default conditions at snapshot time. Long-input tiers apply strictly above the published threshold. Daily UTC windows include the start and exclude the end, and may cross midnight. We omit overlapping, weekday-specific or compound schedules and per-unit overrides. The site does not compute a live bill.
 
-On 2026-12-31, 99 of 524 entries had reference input and output prices and context limits. The four Nova routes distinguish 2 Lite from the Lite, Micro and Pro 1.0 releases. Seven reviewed routes, including Amazon Ergo and Mistral Large 4, also require an exact Hugging Face model ID. Four routes carried a possible expiration date. From that UTC date, the decoder withholds those prices and limits even when reading a cached snapshot.
+On 2027-01-01, 100 of 535 entries had reference input and output prices and context limits. The four Nova routes distinguish 2 Lite from the Lite, Micro and Pro 1.0 releases. Seven reviewed routes, including Amazon Ergo and Mistral Large 4, also require an exact Hugging Face model ID. Five routes carried a possible expiration date. From that UTC date, the decoder withholds those prices and limits even when reading a cached snapshot.
 
-Run `npm run snapshot` and `npm test` manually before rebuilding. The updater checks a single dataset revision, pagination, dates, metrics and the decoded payload before atomically replacing the bundled file. OpenRouter must return the entire catalog with a matching `total_count`, unique route IDs and `links.next` set to null. A change to pagination requires review. History cannot silently skip a known release. Replacing a damaged local file requires complete current and previous releases for all seven boards. No remote writes or scheduled updates are enabled.
+Run `npm run snapshot` and `npm test` manually before rebuilding. The updater checks a single dataset revision, pagination, dates, metrics and the decoded payload before atomically replacing the bundled file. OpenRouter must return the entire catalog with a matching `total_count`, unique route IDs and `links.next` set to null. A change to pagination requires review. History cannot silently skip a known release. Replacing a damaged local file requires complete current and previous releases for all eight boards. No remote writes or scheduled updates are enabled.

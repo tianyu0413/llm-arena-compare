@@ -5,5 +5,6 @@
   "chinese": { "config": "text_style_control", "category": "chinese" },
   "hard": { "config": "text_style_control", "category": "hard_prompts" },
   "vision": { "config": "vision_style_control", "category": "overall" },
-  "code": { "config": "webdev", "category": "overall" }
+  "code": { "config": "webdev", "category": "overall" },
+  "agent": { "config": "agent_capability", "category": "overall" }
 }

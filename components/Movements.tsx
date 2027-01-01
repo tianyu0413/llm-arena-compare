@@ -198,7 +198,7 @@ export function Movements({ items, boards, colors, t }: Props) {
         total={groups.filter((g) => g.comparable).length}
         t={t}
       />
-      <table aria-label={t("七榜排名变化", "Rank changes on seven boards")}>
+      <table aria-label={t("八榜排名变化", "Rank changes on eight boards")}>
         <thead>
           <tr>
             <th scope="col">

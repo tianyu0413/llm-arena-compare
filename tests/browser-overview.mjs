@@ -12,7 +12,7 @@ export async function verifyOverview({
   check,
   names,
 }) {
-  const open = () => click("七榜对比");
+  const open = () => click("八榜对比");
   const measure = (k) => page.locator('dialog [data-measure="' + k + '"]');
   const table = page.locator('dialog [data-mode="matrix"]');
   const list = page.locator('dialog [data-mode="summary"]');
@@ -41,7 +41,10 @@ export async function verifyOverview({
           ]),
         ),
       );
-    assert.equal(Object.keys(values).length, 10);
+    assert.equal(
+      Object.keys(values).length,
+      Object.keys(raw.boards).length + 3,
+    );
     for (const field of Object.keys(raw.boards)) {
       assert.deepEqual(
         values[field],

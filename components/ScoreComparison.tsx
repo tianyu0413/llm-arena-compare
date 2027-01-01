@@ -601,7 +601,10 @@ export function ScoreComparison(props: Props) {
   const charts = props.pair.map((k) =>
     comparison(props.items, k, props.baseline),
   );
-  const scale = sharedAxis(charts[0], charts[1]);
+  // Agent index points and preference score points have different units.
+  const scale = props.pair.includes("agent")
+    ? undefined
+    : sharedAxis(charts[0], charts[1]);
   const emptyPair = charts.every((chart) => !chart.ranked.length);
   const options = charts.some((c) => c.raw)
     ? alternatives(props.items, props.pair)

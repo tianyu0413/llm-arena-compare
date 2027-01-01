@@ -154,7 +154,7 @@ async function tabs() {
   await btn(a, "已选 1，清除勾选").click();
   // An open two-model comparison cannot silently turn into a full-list view.
   for (const [size, action] of [
-    [2, "七榜对比"],
+    [2, "八榜对比"],
     [1, "看详情"],
   ]) {
     await select(a, first);

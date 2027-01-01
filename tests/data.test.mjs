@@ -62,6 +62,14 @@ function makeSource(customize = () => {}) {
       const release = prior ? earlier : date;
       const rows = [row, unpriced].map((m, i) => ({
         ...m,
+        ...(config === "agent_capability"
+          ? {
+              index_score: 1100.23,
+              index_score_ci_lower: 1094,
+              index_score_ci_upper: 1110,
+              session_count: 5678,
+            }
+          : {}),
         category,
         rank: prior ? 2 - i : i + 1,
         leaderboard_publish_date: release,
@@ -200,8 +208,15 @@ test("compact snapshot round trips all boards and distinguishes unknown from zer
     assert.equal(board.historySource, "full");
     assert.equal(board.previousDate, earlier);
     assert.equal(board.stale, false);
-    assert.equal(board.models[0].score, row.rating);
-    assert.equal(board.models[0].ci, "1299.0–1302.0");
+    assert.equal(
+      board.models[0].score,
+      kind === "agent" ? 1100.23 : row.rating,
+    );
+    assert.equal(board.models[0].sessions, kind === "agent" ? 5678 : undefined);
+    assert.equal(
+      board.models[0].ci,
+      kind === "agent" ? "1094.0–1110.0" : "1299.0–1302.0",
+    );
     assert.equal(board.models[0].votes, null);
     assert.equal(board.models[0].change, 1);
     assert.equal(board.models[1].change, -1);
@@ -213,6 +228,32 @@ test("compact snapshot round trips all boards and distinguishes unknown from zer
     decodeSnapshot(snapshot, Date.parse("2025-01-16")).text.stale,
     true,
   );
+});
+
+test("Agent index cannot fall back to a rating or substitute votes for sessions", async () => {
+  for (const invalid of [
+    { index_score: null },
+    { index_score_ci_lower: 1500 },
+    { session_count: null },
+    { session_count: 0 },
+    { session_count: 2.5 },
+  ]) {
+    const src = makeSource((page, config) => {
+      if (config === "agent_capability")
+        Object.assign(page.rows[0].row, invalid);
+    });
+    await assert.rejects(collect(undefined, src), /Invalid agent_capability/);
+  }
+  const snapshot = await collect(undefined, makeSource());
+  for (const [index, value] of [
+    [4, 5678],
+    [6, null],
+    [6, -1],
+  ]) {
+    const invalid = structuredClone(snapshot);
+    invalid.boards.agent.rows[0][index] = value;
+    assert.throws(() => decodeSnapshot(invalid), /Invalid Arena snapshot/);
+  }
 });
 
 test("daily UTC rates survive packing, invalid or ambiguous schedules fail closed", async () => {
@@ -312,7 +353,10 @@ test("expired cached routes lose all pricing and context without changing identi
   snapshot.catalog[0].routerExpiry = "2099-02-29";
   assert.throws(() => decodeSnapshot(snapshot), /Invalid Arena snapshot/);
   delete snapshot.catalog[0].routerExpiry;
-  assert.equal(decodeSnapshot(snapshot, cutoff).text.models[0].router, quote.id);
+  assert.equal(
+    decodeSnapshot(snapshot, cutoff).text.models[0].router,
+    quote.id,
+  );
   snapshot.catalog[1].routerExpiry = "2099-03-01";
   assert.throws(() => decodeSnapshot(snapshot), /Invalid Arena snapshot/);
 });
@@ -334,8 +378,8 @@ test("same names on any board stay isolated and retain legacy singleton IDs", as
   const items = Object.values(boards)
     .flatMap((b) => b.models)
     .filter((m) => m.name === "Alpha 1");
-  assert.equal(items.length, 9);
-  assert.equal(new Set(items.map((m) => m.id)).size, 9);
+  assert.equal(items.length, kinds.length + 2);
+  assert.equal(new Set(items.map((m) => m.id)).size, items.length);
   assert.ok(items.every((m) => m.ambiguous && m.change === null && !m.router));
   assert.equal(boards.code.models[1].id, "lab/alpha%201");
   assert.equal(boards.text.models[1].id, "lab/alpha%201/text/" + date + "/1");
@@ -412,7 +456,10 @@ test("history cannot silently skip a known release on retries or on a new date",
     assert.equal(b.historySource, "snapshot");
     assert.equal(b.previousDate, date);
     assert.equal(b.date, latest);
-    assert.deepEqual(b.models.map((m) => m.change), [0, 0]);
+    assert.deepEqual(
+      b.models.map((m) => m.change),
+      [0, 0],
+    );
   }
   const { text, code } = decodeSnapshot(old);
   const migrated = decodeSnapshot(await collect({ text, code }, next));
@@ -604,7 +651,13 @@ test("Nova variants and exact Ergo and Mistral weight IDs stay distinct", () => 
   for (const [model_name, id] of nova) {
     const model = { organization: "amazon", model_name };
     assert.equal(reference(model, routes).router, id);
-    assert.deepEqual(reference(model, routes.filter((r) => r.id !== id)), {});
+    assert.deepEqual(
+      reference(
+        model,
+        routes.filter((r) => r.id !== id),
+      ),
+      {},
+    );
   }
   for (const model_name of [
     "Amazon Nova Lite 2.0",

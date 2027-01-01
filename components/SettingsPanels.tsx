@@ -12,6 +12,7 @@ import { kinds, type Kind } from "@/lib/arena";
 import {
   columns,
   labels,
+  boardOptions,
   boardMeaning,
   boardTitle,
   boardName,
@@ -56,7 +57,7 @@ export function BoardPanel({
         )}
       </p>
       <div className="board-options">
-        {kinds.map((k) => {
+        {boardOptions.map((k) => {
           const hits = items.filter((m) => m[k]).length;
           return (
             <button
@@ -211,11 +212,11 @@ export function ManagePanel({
         <>
           <button className="option" onClick={exports.download}>
             <Download />
-            {t("导出七榜 CSV", "Export all boards as CSV")}
+            {t("导出八榜 CSV", "Export all boards as CSV")}
           </button>
           <button className="option" onClick={exports.markdown}>
             <Clipboard />
-            {t("复制七榜 Markdown", "Copy all boards as Markdown")}
+            {t("复制八榜 Markdown", "Copy all boards as Markdown")}
           </button>
         </>
       )}
@@ -251,8 +252,8 @@ export function SourcePanel({ boards, t, close }: Common & { boards: Boards }) {
       </p>
       <p>
         {t(
-          "Arena 分数反映对话或作品的两两偏好。文本各分类和视觉榜采用风格控制。仅在同一榜单内比较，微小分差未必代表稳定优势。",
-          "Arena scores reflect pairwise preferences. Text categories and Vision use style control. Compare within a board only. Small differences may be noise.",
+          "Agent 采用 Arena 官方能力指数（agent_capability），按会话计数。其他榜单反映对话或作品的两两偏好。文本各分类和视觉榜采用风格控制。仅在同一榜单内比较，微小分差未必代表稳定优势。",
+          "Agent uses Arena’s capability index (agent_capability) and counts sessions. Other boards reflect pairwise preferences. Text categories and Vision use style control. Compare within a board only. Small differences may be noise.",
         )}
       </p>
       <div className="source-grid">

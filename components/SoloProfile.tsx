@@ -174,7 +174,7 @@ export function SoloProfile({
             <th scope="col">{t("全榜排名", "Rank")}</th>
             <th scope="col">{t("升降", "Change")}</th>
             <th scope="col">{t("分数", "Score")}</th>
-            <th scope="col">{t("票数", "Votes")}</th>
+            <th scope="col">{t("样本", "Samples")}</th>
           </tr>
         </thead>
         <tbody>
@@ -224,8 +224,12 @@ export function SoloProfile({
                   )}
                 </td>
                 <td>
-                  {model?.votes == null ? (
-                    <MissingValue label={t("暂无票数", "Votes unavailable")} />
+                  {model?.sessions != null ? (
+                    number.format(model.sessions)
+                  ) : model?.votes == null ? (
+                    <MissingValue
+                      label={t("暂无样本数", "Sample size unavailable")}
+                    />
                   ) : (
                     number.format(model.votes)
                   )}
@@ -235,6 +239,12 @@ export function SoloProfile({
           })}
         </tbody>
       </table>
+      <p className="hint">
+        {t(
+          "Agent 按会话数统计，其余榜单按票数统计。",
+          "Samples count sessions for Agent and votes for all other boards.",
+        )}
+      </p>
       {(manage || add) && (
         <div className={styles.actions}>
           <span>{t("对比维度", "Compare on")}</span>

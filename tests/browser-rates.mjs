@@ -29,7 +29,7 @@ export async function verifyRates({ browser, base, raw, save }) {
     const url = new URL(base);
     url.searchParams.set("models", models.map((m) => m.id).join(","));
     await p.goto(url.href);
-    await button("七榜对比").click();
+    await button("八榜对比").click();
     await body.waitFor();
   };
   const frame = () =>
@@ -47,7 +47,7 @@ export async function verifyRates({ browser, base, raw, save }) {
     await frame();
     assert.equal(await body.isVisible(), false);
     assert.equal(
-      await button("返回七榜对比").evaluate(
+      await button("返回八榜对比").evaluate(
         (b) => b === document.activeElement,
       ),
       true,
@@ -164,7 +164,7 @@ export async function verifyRates({ browser, base, raw, save }) {
     const end = await scroll();
     await save(p, "tiered-last-page");
     await check(mixed);
-    await button("返回七榜对比").tap();
+    await button("返回八榜对比").tap();
     await body.waitFor();
     await frame();
     const here = await scroll();
@@ -193,7 +193,7 @@ export async function verifyRates({ browser, base, raw, save }) {
       watch,
     );
     await p.goto(base);
-    await button("七榜对比").click();
+    await button("八榜对比").click();
     await check([mixed[0]]);
     const peer = await context.newPage();
     await peer.goto(base);

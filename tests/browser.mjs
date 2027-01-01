@@ -156,6 +156,19 @@ try {
   await ready();
   assert.equal(await baseRef.inputValue(), saved[2]);
   await click("编程问答");
+  const agent = page.locator('[data-board-option="agent"]');
+  const listed = raw.boards.agent.rows.filter(([i]) =>
+    saved.includes(raw.catalog[i].id),
+  );
+  assert.ok(
+    (await agent.innerText()).includes(listed.length + " / " + saved.length),
+  );
+  await agent.click();
+  await page.reload();
+  await ready();
+  assert.equal(await figures.last().getAttribute("data-board"), "agent");
+  await shot("agent");
+  await click("Agent 能力");
   await page.locator('[data-board-option="chinese"]').click();
   assert.equal(await figures.last().getAttribute("data-board"), "chinese");
   await click("示例组合");
@@ -306,8 +319,8 @@ try {
     assert.equal(bars.length, 2);
     for (const b of bars) assert.equal(b.color, colors.get(b.id));
   }
-  await click("七榜对比");
-  await page.getByRole("dialog", { name: "七榜对比 · 2 个模型" }).waitFor();
+  await click("八榜对比");
+  await page.getByRole("dialog", { name: "八榜对比 · 2 个模型" }).waitFor();
   await dismiss();
   await shot("selection");
   const downloaded = page.waitForEvent("download");
@@ -342,6 +355,21 @@ try {
   assert.equal(await rows.count(), 0);
   await shot("empty");
   const preset = (pair) => page.locator('[data-sample="' + pair + '"]').click();
+  await preset("agent,coding");
+  const [capability, coding] = await series();
+  assert.equal(capability.board, "agent");
+  assert.equal(coding.board, "coding");
+  assert.ok(capability.bars.length >= 2);
+  assert.equal(capability.bars.length, (await watch()).length);
+  for (const bar of capability.bars) {
+    const record = raw.boards.agent.rows.find(
+      ([i]) => raw.catalog[i].id === bar.id,
+    );
+    assert.equal(bar.color, coding.bars.find((b) => b.id === bar.id).color);
+    assert.ok(bar.name.includes(record[2].toFixed(1)));
+  }
+  await shot("agent-sample");
+  await click("示例组合");
   await preset("coding,code");
   assert.deepEqual(
     await figures.evaluateAll((els) => els.map((e) => e.dataset.board)),
@@ -406,12 +434,13 @@ try {
   assert.match(await solo.innerText(), /Claude/);
   await click("管理 Claude Opus 4.6");
   const exported = page.waitForEvent("download");
-  await click("导出七榜 CSV");
+  await click("导出八榜 CSV");
   const soloCsv = readFileSync(await (await exported).path(), "utf8");
   assert.ok(
     soloCsv.includes("Math score") &&
       soloCsv.includes("Vision score") &&
-      soloCsv.includes("WebDev score"),
+      soloCsv.includes("WebDev score") &&
+      soloCsv.includes("Agent capability sessions"),
   );
   await page.waitForFunction(async () =>
     Boolean(await caches.match("/api/arena")),

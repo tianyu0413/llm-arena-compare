@@ -238,7 +238,7 @@ export function SelectionBar({
         aria-haspopup="dialog"
       >
         <TableProperties />
-        {single ? t("看详情", "Profile") : t("七榜对比", "All boards")}
+        {single ? t("看详情", "Profile") : t("八榜对比", "All boards")}
       </button>
       {away && (
         <button

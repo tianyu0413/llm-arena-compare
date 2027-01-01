@@ -85,7 +85,18 @@ export async function pages(
       result.rows.length !== Math.min(total - rows.length, 100)
     )
       throw Error("Incomplete " + config + "/" + category);
-    for (const { row: x, row_idx, truncated_cells } of result.rows) {
+    for (const { row: raw, row_idx, truncated_cells } of result.rows) {
+      // Agent reports a capability index and sessions, not battle votes.
+      const agent = config === sources.agent.config;
+      const x = agent
+        ? {
+            ...raw,
+            rating: raw.index_score,
+            rating_lower: raw.index_score_ci_lower,
+            rating_upper: raw.index_score_ci_upper,
+            vote_count: null,
+          }
+        : raw;
       published ??= x.leaderboard_publish_date;
       if (
         !Number.isSafeInteger(row_idx) ||
@@ -100,6 +111,8 @@ export async function pages(
         !Number.isSafeInteger(x.rank) ||
         x.rank < 1 ||
         x.rank > total ||
+        (agent &&
+          (!Number.isSafeInteger(x.session_count) || x.session_count < 1)) ||
         ![x.rating, x.rating_lower, x.rating_upper].every(Number.isFinite) ||
         x.rating_lower > x.rating ||
         x.rating_upper < x.rating ||
@@ -307,6 +320,7 @@ export function build(
       score: x.rating,
       ci: x.rating_lower.toFixed(1) + "–" + x.rating_upper.toFixed(1),
       votes: x.vote_count,
+      ...(kind === "agent" ? { sessions: x.session_count } : {}),
       change: last === null ? null : last - x.rank,
       priceInput: null,
       priceOutput: null,

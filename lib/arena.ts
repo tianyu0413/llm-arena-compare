@@ -38,6 +38,7 @@ export type Model = Identity & {
   score: number;
   ci: string;
   votes: number | null;
+  sessions?: number;
   change: number | null;
 };
 
@@ -81,17 +82,15 @@ function price(value: unknown) {
 }
 
 function clock(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)
-  );
+  return typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
 
 function pricedRule(rule: unknown, ...conditions: string[]) {
   return (
     record(rule) &&
     Object.keys(rule).every(
-      (k) => k === "priceInput" || k === "priceOutput" || conditions.includes(k),
+      (k) =>
+        k === "priceInput" || k === "priceOutput" || conditions.includes(k),
     ) &&
     price(rule.priceInput) &&
     price(rule.priceOutput) &&
@@ -248,8 +247,8 @@ export function decodeSnapshot(
     const seen = new Set<number>();
     const models: Model[] = [];
     for (const row of b.rows) {
-      check(Array.isArray(row) && row.length === 6);
-      const [index, rank, score, ci, votes, change] = row;
+      check(Array.isArray(row) && row.length === (kind === "agent" ? 7 : 6));
+      const [index, rank, score, ci, votes, change, sessions] = row;
       check(
         Number.isSafeInteger(index) &&
           catalog[index] &&
@@ -260,6 +259,10 @@ export function decodeSnapshot(
           rank <= b.rows.length &&
           Number.isFinite(score) &&
           withinInterval(score, ci) &&
+          (kind !== "agent" ||
+            (votes === null &&
+              Number.isSafeInteger(sessions) &&
+              sessions > 0)) &&
           (votes === null || (Number.isSafeInteger(votes) && votes >= 0)) &&
           (change === null ||
             (b.previousDate &&
@@ -270,7 +273,15 @@ export function decodeSnapshot(
       );
       seen.add(index);
       used.add(index);
-      models.push({ ...catalog[index], rank, score, ci, votes, change });
+      models.push({
+        ...catalog[index],
+        rank,
+        score,
+        ci,
+        votes,
+        change,
+        ...(kind === "agent" ? { sessions } : {}),
+      });
     }
     check(models.some((m) => m.rank === 1));
     boards[kind] = {

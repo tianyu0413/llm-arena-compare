@@ -69,7 +69,7 @@ export function pack(boards, fetchedAt, prices = []) {
   for (const kind of kinds) {
     const { date, previousDate, historySource, models } = boards[kind];
     const rows = models.map(
-      ({ rank, score, ci, votes, change, ...identity }) => {
+      ({ rank, score, ci, votes, change, sessions, ...identity }) => {
         const { id } = identity;
         if (!indices.has(id)) {
           indices.set(id, catalog.length);
@@ -83,7 +83,15 @@ export function pack(boards, fetchedAt, prices = []) {
           known.license !== identity.license
         )
           throw Error("Conflicting identity " + id);
-        return [index, rank, score, ci, votes, change];
+        return [
+          index,
+          rank,
+          score,
+          ci,
+          votes,
+          change,
+          ...(kind === "agent" ? [sessions] : []),
+        ];
       },
     );
     if (

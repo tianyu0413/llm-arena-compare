@@ -456,7 +456,7 @@ function Workspace({
               aria-haspopup="dialog"
             >
               <TableProperties />
-              {t("七榜对比", "All boards")}
+              {t("八榜对比", "All boards")}
             </button>
           )}
           {(shared || !!ids.length) && (
@@ -673,8 +673,8 @@ function Workspace({
         <footer>
           <span>
             {t(
-              "Arena 用户偏好 · 分数仅限同榜比较，微小分差未必代表稳定优势。",
-              "Arena preferences · Compare within a board only. Small gaps may be noise.",
+              "Arena 榜单 · 分数仅限同榜比较，微小分差未必代表稳定优势。",
+              "Arena boards · Compare within a board only. Small gaps may be noise.",
             )}
           </span>
           <button className="plain" onClick={() => open("source")}>

@@ -119,9 +119,12 @@ export function exportText(
     "Model",
     "Organization",
     ...pair.flatMap((k) =>
-      ["rank", "rank Δ", "score", ...(markdown ? [] : ["CI", "votes"])].map(
-        (s) => label(k) + " " + s,
-      ),
+      [
+        "rank",
+        "rank Δ",
+        "score",
+        ...(markdown ? [] : ["CI", k === "agent" ? "sessions" : "votes"]),
+      ].map((s) => label(k) + " " + s),
     ),
     "Base input USD/M",
     "Base output USD/M",
@@ -148,7 +151,7 @@ export function exportText(
         b?.rank,
         b?.change,
         markdown && b ? displayScore(b.score).toFixed(1) : b?.score,
-        ...(markdown ? [] : [b?.ci, b?.votes]),
+        ...(markdown ? [] : [b?.ci, b?.sessions ?? b?.votes]),
       ];
     }),
     m.priceInput,

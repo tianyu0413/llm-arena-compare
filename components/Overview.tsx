@@ -524,7 +524,7 @@ export function Overview({
             " · " +
             conditionalItems.length +
             t(" 个模型", conditionalItems.length === 1 ? " model" : " models")
-          : t("七榜对比", "Board comparison") +
+          : t("八榜对比", "Board comparison") +
             " · " +
             count +
             t(" 个模型", " models")
@@ -545,7 +545,7 @@ export function Overview({
               onClick={toggleRates}
             >
               <ArrowLeft />
-              {t("返回七榜对比", "Back to comparison")}
+              {t("返回八榜对比", "Back to comparison")}
             </button>
           </div>
           <ComparisonRates items={conditionalItems} {...{ t, colors }} />

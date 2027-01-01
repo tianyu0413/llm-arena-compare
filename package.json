@@ -2,7 +2,7 @@
   "name": "llm-arena-compare",
   "version": "0.3.0-preview.1",
   "type": "module",
-  "description": "Compare score gaps, rank changes and reference prices for a personal watchlist across seven Arena boards.",
+  "description": "Compare score gaps, rank changes and reference prices for a personal watchlist across eight Arena boards.",
   "license": "MIT",
   "private": true,
   "repository": {

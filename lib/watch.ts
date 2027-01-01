@@ -41,6 +41,14 @@ const dimensions: Record<
     "编程相关对话的回答偏好，不代表代码通过率。",
     "Preferences on coding prompts, independent of pass rates.",
   ],
+  agent: [
+    "Agent",
+    "Agent",
+    "Agent 能力",
+    "Agent capability",
+    "智能体执行任务的能力指数，不能换算为成功率。",
+    "Index of agent performance across tasks, not a success rate.",
+  ],
   chinese: [
     "中文",
     "Chinese",
@@ -82,6 +90,7 @@ const dimensions: Record<
     "Preferences between generated web experiences.",
   ],
 };
+export const boardOptions = Object.keys(dimensions) as Kind[];
 export const boardName = (t: Lang, k: Kind) =>
   t(dimensions[k][0], dimensions[k][1]);
 export const boardTitle = (t: Lang, k: Kind) =>
@@ -233,6 +242,15 @@ const groups: { pair: Pair; ids: string[] }[] = [
     ],
   },
   {
+    pair: ["agent", "coding"],
+    ids: [
+      "anthropic/claude%20fable%205.2%20(max)",
+      "openai/gpt-6.3%20astra%20(max)",
+      "google/gemini%204%20neon%20(xhigh)",
+      "moonshot/kimi%20k3.2%20flash%20(max)",
+    ],
+  },
+  {
     pair: ["chinese", "text"],
     ids: [
       "openai/gpt-5.5",
@@ -310,8 +328,14 @@ export function labels(
     priceInput: t("输入价", "Input"),
     priceOutput: t("输出价", "Output"),
     context: t("上下文", "Context"),
-    tv: a + t("票数", " votes"),
-    wv: b + t("票数", " votes"),
+    tv:
+      pair[0] === "agent"
+        ? t("Agent 会话数", "Agent sessions")
+        : a + t("票数", " votes"),
+    wv:
+      pair[1] === "agent"
+        ? t("Agent 会话数", "Agent sessions")
+        : b + t("票数", " votes"),
   };
 }
 export function value(m: Item, c: Column, pair: Pair = defaultPair) {
@@ -325,7 +349,7 @@ export function value(m: Item, c: Column, pair: Pair = defaultPair) {
       return board?.score;
     case "tv":
     case "wv":
-      return board?.votes;
+      return board?.sessions ?? board?.votes;
     default:
       return m[c] === null ? null : Number(m[c]);
   }
