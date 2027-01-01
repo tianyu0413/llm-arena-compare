@@ -331,6 +331,8 @@ export function WatchTable({
   }, []);
   const names = labels(t, pair);
   const narrow = narrowColumns(visible, sort);
+  // Sorting by output cost can hide the input column on smaller screens.
+  const inputVisible = visible.includes("priceInput");
   const sortOptions: readonly Column[] = prices
     ? [...visible, "context"]
     : visible;
@@ -561,14 +563,22 @@ export function WatchTable({
                             <button
                               type="button"
                               className={styles.price}
+                              data-marker-compact={
+                                c === "priceOutput" && inputVisible
+                              }
                               onClick={toggleRow}
                               aria-expanded={open}
                               title={rateInfo ?? undefined}
                             >
-                              {!!m.timeRates?.length &&
-                                (!prices || c === "priceInput") && (
+                              {(c === "priceInput" ||
+                                !narrow.has("priceInput")) &&
+                                (m.timeRates?.length ? (
                                   <Clock3 aria-hidden="true" />
-                                )}
+                                ) : (
+                                  <i className={styles.tier} aria-hidden="true">
+                                    {t("分档", "Tiers")}
+                                  </i>
+                                ))}
                               {metric}
                               <span className="sr-only">{rateInfo}</span>
                             </button>

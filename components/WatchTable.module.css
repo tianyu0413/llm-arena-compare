@@ -209,9 +209,32 @@
 }
 .price {
   gap: 4px;
+  text-decoration: none;
+  padding-block: 5px;
+}
+.price > span:first-of-type {
   text-decoration: underline dotted var(--muted);
   text-underline-offset: 4px;
-  padding-block: 5px;
+}
+.tier {
+  font-size: 11px;
+  font-style: normal;
+  color: var(--accent);
+  font-weight: 550;
+  margin-right: 2px;
+}
+@container metrics (max-width: 980px) {
+  .price {
+    position: relative;
+  }
+  .tier {
+    position: absolute;
+    bottom: calc(50% + 0.9em);
+    right: 0;
+    font-size: 10px;
+    margin-right: 0;
+    line-height: 1;
+  }
 }
 .price svg {
   width: 13px;
@@ -338,6 +361,9 @@
   }
 }
 @container metrics (min-width:821px) {
+  .price[data-marker-compact="true"] > :is(.tier, svg) {
+    display: none;
+  }
   .sheet thead th {
     white-space: normal;
     line-height: 1.15;

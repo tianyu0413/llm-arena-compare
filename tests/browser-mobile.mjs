@@ -278,6 +278,29 @@ async function verifyPrices(raw) {
   await top();
   await capture("prices-shared-375");
   assert.deepEqual(await storage(), { ...prefs, language: "zh" });
+
+  // The details view can display the sorted output price without the input price.
+  await page.evaluate((key) => {
+    localStorage.setItem(
+      key + "columns",
+      JSON.stringify(["ts", "ws", "priceInput", "priceOutput"]),
+    );
+    localStorage.setItem(key + "sort", JSON.stringify(["priceOutput", "1"]));
+  }, key);
+  await page.goto(base);
+  const quoted = page.locator('tr[data-id="openai/gpt-5.5"]');
+  await quoted.waitFor();
+  for (const width of [390, 1024, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await settle();
+    const markers = quoted.locator("td[data-column] button > i:visible");
+    assert.equal(await markers.count(), 1);
+    assert.equal(await markers.first().innerText(), "分档");
+    assert.equal(
+      await markers.evaluate((el) => el.closest("td").dataset.column),
+      width === 1024 ? "priceInput" : "priceOutput",
+    );
+  }
 }
 try {
   const raw = await (await page.request.get(base + "/api/arena")).json();
