@@ -1,47 +1,37 @@
-<div align="center">
-  <a href="https://llm-arena-compare.vercel.app/"><img src="public/favicon.svg" width="56" height="56" alt="打开 LLM Arena Compare" /></a>
-  <h1>LLM Arena Compare</h1>
-  <p><strong>像看自选股一样，关注常用的 AI 模型。</strong></p>
-  <p>一眼看清谁领先、差几分、排名怎么变。</p>
-  <h3><a href="https://llm-arena-compare.vercel.app/">立即在线体验 ↗</a></h3>
-  <p>免登录 · <a href="docs/README.zh-CN.md">使用指南</a> · <a href="docs/README.en.md">English</a></p>
-</div>
+# LLM Arena Compare
+
+**[打开在线版 ↗](https://llm-arena-compare.vercel.app/)**　 [使用指南](docs/README.zh-CN.md)　 [English](docs/README.en.md)
+
+Arena 上有几百款模型，我平时来回用的就那么几款。从文本榜切到编程榜，又得把这几个名字搜一遍。
+
+所以做了个自选。把常用的模型放在一起，每款占一列，往下看就知道换个任务之后，谁排在了前面。
 
 <a href="https://llm-arena-compare.vercel.app/">
   <picture>
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/mobile-dark.png" />
     <source media="(max-width: 600px)" srcset="docs/images/mobile-light.png" />
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/watchlist-dark.png" />
-    <img src="docs/images/watchlist-light.png" width="100%" alt="我的自选：六款模型的综合文本与编程问答分差、全榜排名和参考价格。点击打开在线版。" />
+    <img src="docs/images/watchlist-light.png" width="100%" alt="自选里的六款模型在综合文本和编程问答两张榜上的得分、名次和分差。点图打开网站。" />
   </picture>
 </a>
 
-## 从自己的模型开始
+看图里的 Claude Opus 4.8 和 Gemini 3.1 Pro Preview。综合文本，Gemini 高 13.2 分。编程问答，Claude 高 7.6 分。
 
-1. **加入自选**　按 <kbd>/</kbd> 搜索模型、厂商或别名，核对版本和推理档位后添加。置顶、排序和显示列自动保存在当前浏览器。
-2. **并排看两项能力**　点图表标题换榜。同一模型在两张图中颜色一致，点柱子就能把它设为参照。表格里的「距最高」始终显示与组内最高分的差距。
-3. **只比其中几款**　勾选两款以上模型，图表随之更新。清除勾选后回到完整自选。可分享当前组合、导出 CSV 或复制 Markdown。
+这两个数不用心算。**点一下 Claude 的柱子**，Gemini 那一列就会显示 +13.2 和 −7.6。
 
-## 选个场景，直接看对比
+## 试试这几组
 
-每组四款模型，均有双榜成绩。打开示例不会覆盖你的自选。
+- [写代码和做网页，排名会差多少？][coding] 编程问答看用户更喜欢哪个回答，WebDev 看生成的网页。
+- [会答编程问题，做起任务来呢？][agent] Agent 榜用的是官方能力指数，不能换算成任务成功率。
+- 还可以看 [中文对话][chinese]、[数学解题][math] 和 [看图问答][vision]。
 
-| 使用场景 | 打开示例 |
-| --- | --- |
-| 中文写作 | [中文对话 × 综合文本][chinese] |
-| 网页开发 | [编程问答 × WebDev][coding] |
-| 任务执行 | [Agent 能力 × 编程问答][agent] |
-| 复杂解题 | [数学问答 × 困难提示][math] |
-| 看图问答 | [视觉理解 × 综合文本][vision] |
+打开这些链接不会改动你的自选。按 <kbd>/</kbd> 搜索型号或厂商，勾选两款就能单独比。列表保存在当前浏览器里，不用注册。
 
-> **怎么看分差？** 柱高表示与参照模型的分差。只比较同榜、同一期的分数，微小差距未必代表稳定优势。缺失数据用「—」表示。
+## 数字从哪来
 
-编程问答看回答偏好，WebDev 看生成的网页，Agent 看任务能力指数。三者都不能直接换算成任务成功率。
+[Arena](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) 按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 发布榜单。这里筛选类别、核对型号，计算同榜分差和名次变化。柱高默认从这组模型在各榜的最低分算起。不同榜的分数不能直接比，同榜差几分也未必有稳定优势。
 
-## 数据来源
-
-- **[Arena 官方榜单](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset)** 按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授权。本站筛选榜单、整理型号，计算同榜分差和排名变化。各榜独立发布，具体日期见「数据与方法」。
-- **[OpenRouter](https://openrouter.ai/api/v1/models)** 提供每百万 Token 的美元参考输入价、输出价和上下文上限。版本或档位无法确认时留空。[查看匹配规则与数据口径](docs/data.md)
+价格和上下文来自 [OpenRouter](https://openrouter.ai/api/v1/models)。输入、输出分别按每百万 Token 的美元价格列出。对不上具体版本或推理档位，就留空。[查看数据和匹配规则](docs/data.md)
 
 ## 本地运行
 
