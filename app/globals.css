@@ -11,39 +11,37 @@
 }
 :root {
   color-scheme: light;
-  --bg: #fff;
+  --bg: #f3f6f8;
   --paper: #fff;
-  --ink: #132625;
-  --chart-paper: #f4f8f7;
-  --chart-grid: #dfe9e6;
-  --chart-hover: #e1f0ec;
-  --sub: #526862;
-  --muted: #72817e;
-  --accent: #006f5e;
+  --ink: #122434;
+  --chart-grid: #d9e1e7;
+  --chart-hover: #e8f5f2;
+  --sub: #536577;
+  --muted: #758491;
+  --accent: #007866;
   --tint: #e5f5ef;
   --red: #aa3c31;
-  --line: #dae5e1;
-  --row: #edf3f1;
-  --wash: #f5f8f7;
-  --solid: #007966;
+  --line: #dde5ea;
+  --row: #eaf0f3;
+  --wash: #f6f8fa;
+  --solid: #007d68;
   --solid-hover: #006452;
 }
 .dark {
   color-scheme: dark;
-  --bg: #101818;
-  --chart-paper: #172322;
-  --chart-grid: #2c3b38;
-  --chart-hover: #213d36;
-  --paper: #162021;
-  --ink: #e8f1ed;
-  --sub: #a1b7b1;
+  --bg: #0c131a;
+  --chart-grid: #344150;
+  --chart-hover: #203c3c;
+  --paper: #151f29;
+  --ink: #f0f5fa;
+  --sub: #abbece;
   --muted: #8ba19c;
   --accent: #67dfbe;
   --tint: #163e36;
   --red: #ff998b;
-  --line: #2c3d3b;
-  --row: #213331;
-  --wash: #192524;
+  --line: #2a3945;
+  --row: #223340;
+  --wash: #1b2732;
   --solid: #087967;
   --solid-hover: #096e5e;
 }
@@ -124,7 +122,7 @@ h1 {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  font-size: 24px;
+  font-size: 26px;
 }
 h1 span {
   font-size: 16px;
@@ -246,16 +244,17 @@ footer,
   align-items: center;
 }
 header {
+  background: var(--paper);
   border-bottom: 1px solid var(--line);
 }
 .nav {
-  height: 54px;
+  height: 60px;
   justify-content: space-between;
 }
 .brand {
-  font-size: 18px;
-  font-weight: 675;
-  letter-spacing: -0.55px;
+  font-size: 20px;
+  font-weight: 690;
+  letter-spacing: -0.8px;
   gap: 10px;
   white-space: nowrap;
 }
@@ -268,8 +267,8 @@ header {
   letter-spacing: normal;
 }
 .brand span {
-  width: 29px;
-  height: 29px;
+  width: 32px;
+  height: 32px;
   background: url(/favicon.svg) center/cover;
 }
 .tools {
@@ -291,12 +290,34 @@ header {
   margin: 0 8px;
 }
 .toolbar {
-  gap: 28px;
-  padding: 15px 0;
+  gap: 24px;
+  padding: 22px 0 18px;
   scroll-margin-top: 8px;
 }
 .toolbar .tools {
   margin-left: auto;
+}
+.toolbar .tools button {
+  font-size: 14px;
+  min-height: 38px;
+  border-radius: 9px;
+}
+.toolbar .tools .primary {
+  padding-inline: 16px;
+}
+.share-all {
+  background: var(--paper);
+}
+@media (min-width: 980px) {
+  .add-action::after {
+    content: "/";
+    font-size: 12px;
+    border-radius: 4px;
+    font-weight: 500;
+    padding-inline: 5px;
+    border: 1px solid #ffffff60;
+    margin-left: 4px;
+  }
 }
 .reference {
   max-width: 42%;
@@ -314,8 +335,9 @@ header {
   position: relative;
   min-width: 0;
   gap: 7px;
-  padding: 7px 10px;
-  background: var(--wash);
+  padding: 8px 11px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line);
   color: var(--ink);
   border-radius: 6px;
 }
@@ -367,6 +389,13 @@ main {
 .details-heading {
   gap: 14px;
   min-height: var(--list-bar);
+  padding-inline: 16px;
+  background: var(--paper);
+  border-radius: 14px 14px 0 0;
+  box-shadow:
+    0 -1px 0 0 var(--line),
+    1px 0 0 0 var(--line),
+    -1px 0 0 0 var(--line);
 }
 .views {
   display: flex;
@@ -384,7 +413,7 @@ main {
   color: var(--sub);
 }
 .views [aria-pressed="true"] {
-  color: var(--ink);
+  color: var(--accent);
   border-color: var(--accent);
 }
 .views button:hover {
@@ -466,7 +495,7 @@ main:not(:has(> .bulk)) > .details-heading {
   position: sticky;
   top: 0;
   z-index: 2;
-  background: var(--bg);
+  background: var(--paper);
 }
 main > .bulk,
 .details-heading:has(.bulk) {
@@ -601,7 +630,9 @@ main > .bulk .clear-selection {
   min-height: 54vh;
 }
 .empty {
-  border-block: 1px solid var(--line);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
 }
 .new-list {
   padding: clamp(25px, 7vh, 68px) 0;
@@ -734,14 +765,15 @@ main > .bulk .clear-selection {
   }
   .toolbar {
     flex-wrap: wrap;
-    padding: 12px 0 6px;
+    padding: 10px 0;
     gap: 5px;
   }
 
   .toolbar .tools {
     gap: 7px;
   }
-  .toolbar .tools button {
+  .toolbar .tools :is(button, .primary) {
+    font-size: 13px;
     padding-inline: 10px;
     gap: 4px;
     min-height: 35px;
@@ -765,6 +797,8 @@ main > .bulk .clear-selection {
   .details-heading {
     /* The separate selection bar gets 50px. Keep the view tabs steady. */
     min-height: 44px;
+    border-radius: 12px 12px 0 0;
+    padding-inline: 10px;
     gap: 8px;
   }
   .views {
@@ -821,6 +855,20 @@ main > .bulk .clear-selection {
     flex-basis: 100%;
   }
 }
+@media (max-width: 430px) {
+  .wrap {
+    width: calc(100% - 24px);
+  }
+}
+@media (max-width: 500px) and (max-height: 640px) {
+  .nav {
+    height: 42px;
+  }
+  .toolbar {
+    padding-block: 6px;
+    gap: 3px;
+  }
+}
 @media (max-width: 365px) {
   .wrap {
     width: calc(100% - 22px);
@@ -837,7 +885,7 @@ main > .bulk .clear-selection {
     width: 30px;
     padding: 0;
   }
-  .toolbar .tools button {
+  .toolbar .tools :is(button, .primary) {
     padding-inline: 7px;
     font-size: 12px;
   }
@@ -858,7 +906,7 @@ main > .bulk .clear-selection {
   color: var(--accent);
 }
 .toolbar .overview + .tools {
-  margin-left: -14px;
+  margin-left: -10px;
 }
 @media (max-width: 1100px) {
   .toolbar .overview + .tools {
@@ -915,7 +963,7 @@ main > .bulk .clear-selection {
     margin-right: 2px;
   }
 }
-@media (max-width: 445px) {
+@media (max-width: 465px) {
   .details-heading[data-view="details"] .unit span:first-child {
     display: none;
   }
@@ -931,7 +979,10 @@ main > .bulk .clear-selection {
     display: inline;
   }
 }
-@media (max-width: 375px) {
+@media (max-width: 395px) {
+  .details-heading {
+    padding-inline: 6px;
+  }
   .details-heading .views {
     gap: 11px;
   }

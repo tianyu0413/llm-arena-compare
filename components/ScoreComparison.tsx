@@ -1,3 +1,4 @@
+import { Identity } from "./Identity";
 import { useActiveModel, useHighlight } from "./LinkedModels";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
@@ -156,84 +157,93 @@ function ChartHeadline({
   unlisted?: Item;
 }) {
   const [first, second] = ranked;
-
-  const tied = first.score === second.score;
-  const marker = (item: Item) => (
-    <i aria-hidden="true" style={{ backgroundColor: colors.get(item.id) }} />
-  );
-  const name = (item: Item) => (
-    <span className={styles.subject}>
-      {marker(item)}
-      <b>{modelLabel(item, t)}</b>
-    </span>
-  );
   if (unlisted) {
     return (
-      <>
-        {name(unlisted)}
-        <span className={styles.lead}>
-          {unlisted.ambiguous
+      <Identity
+        m={unlisted}
+        t={t}
+        detail={
+          unlisted.ambiguous
             ? t("未匹配", "Unmatched")
-            : t("未上榜", "Unranked")}
-        </span>
-      </>
+            : t("未上榜", "Unranked")
+        }
+      />
     );
   }
-  const behind = selected && selected.score < first.score;
+
+  const subject = selected ?? first;
+  const behind = subject.score < first.score;
+  const peer = behind ? first : second;
+  const tied = first.score === second.score;
   if (tied && !behind) {
     const count = ranked.filter((m) => m.score === first.score).length;
     return (
       <>
-        {selected && name(selected.item)}
+        {selected ? (
+          <Identity
+            m={selected.item}
+            t={t}
+            detail={t("显示同分", "Tied as displayed")}
+          />
+        ) : (
+          <span className={styles.tie}>
+            <b>{t(count + " 个模型显示同分", count + " tied as displayed")}</b>
+            <small>
+              {t("名次以 Arena 为准", "Ranks as published by Arena")}
+            </small>
+          </span>
+        )}
         <span className={styles.lead}>
-          {t("组内最高", "Top score")}
-          <strong>{first.score.toFixed(1)}</strong>
-          {selected
-            ? t("显示同分", "rounded tie")
-            : t(
-                "分 · " + count + " 个模型显示同分",
-                "· " + count + " tied as displayed",
-              )}
+          <span>
+            <strong>{first.score.toFixed(1)}</strong> {t("分", "pts")}
+          </span>
+          <small>{t("组内最高", "Group high")}</small>
         </span>
       </>
     );
   }
-  const subject = behind ? selected : first;
-  const peer = behind ? first : second;
+
   const gap = Math.abs(pointGap(subject.score, peer.score)).toFixed(1);
   const peerName = modelLabel(peer.item, t);
   // Do not single out one of several models with the same displayed score.
   const unique = behind ? !tied : ranked[2]?.score !== peer.score;
   const showPeer =
-    unique && peerName.length + modelLabel(subject.item, t).length <= 38;
-  const counterpart = showPeer && (
-    <span className={styles.peer}>
-      {marker(peer.item)}
-      {peerName}
-    </span>
+    unique &&
+    peerName.length <= 23 &&
+    peerName.length + modelLabel(subject.item, t).length <= 40;
+  const relation = behind
+    ? t("距组内最高", "Behind top")
+    : t("比第二名高", "Ahead of 2nd");
+  const detail = (
+    <>
+      <i
+        aria-hidden="true"
+        style={{ backgroundColor: colors.get(subject.item.id) }}
+      />
+      {behind ? t("得分", "Score") : t("组内最高", "Group high")}{" "}
+      {subject.score.toFixed(1)}
+      <span className={styles.official}>
+        {t("全榜", "Arena")} #{subject.rank}
+      </span>
+    </>
   );
-  const amount = <strong>{gap}</strong>;
   return (
     <>
-      {name(subject.item)}
-      <span className={styles.lead}>
-        {t("zh", "en") === "zh" ? (
-          <>
-            {behind ? "距组内最高" : "比组内第二名"}
-            {counterpart}
-            {!behind && "高"}
-            {amount}分
-          </>
-        ) : (
-          <>
-            {amount}
-            {behind ? "pts below" : "pts ahead of"}
-            {counterpart}
-            <span className={showPeer ? styles.compactPeer : undefined}>
-              {behind ? "top" : "2nd"}
-            </span>
-          </>
+      <Identity m={subject.item} t={t} detail={detail} />
+      <span className={styles.lead} data-behind={behind}>
+        <span>
+          <strong>{gap}</strong> {t("分", "pts")}
+        </span>
+        {showPeer && (
+          <small className={styles.peer}>
+            {behind ? t("落后于 ", "Behind ") : t("比 ", "Ahead of ")}
+            {peerName}
+            {!behind && t(" 高", "")}
+          </small>
         )}
+        <small className={showPeer ? styles.compactPeer : undefined}>
+          {relation}
+        </small>
       </span>
     </>
   );
@@ -302,7 +312,7 @@ function Chart({
     highlight && !selected
       ? missing.find((m) => m.id === highlight)
       : undefined;
-  const longReadout = long || missing.some((m) => m.name.length > 25);
+  const longReadout = items.some((m) => modelLabel(m, t).length > 23);
   const usingLow = baseline === lowest;
   return (
     <figure
@@ -555,11 +565,11 @@ function Chart({
                         />
                       </span>
                       <span className={styles.caption}>
+                        <span className={styles.modelName}>{item.name}</span>
                         <span className={styles.score}>
                           <b>{score.toFixed(1)}</b>
                           <span className={styles.wideRank}>#{rank}</span>
                         </span>
-                        <span>{item.name}</span>
                       </span>
                     </button>
                   );
