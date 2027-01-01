@@ -269,7 +269,7 @@ async function dormant(raw) {
   );
   assert.deepEqual(await names(page), ids);
   assert.equal(
-    await page.getByLabel("Compare to", { exact: true }).inputValue(),
+    await page.getByLabel("Bar reference", { exact: true }).inputValue(),
     ids[0],
   );
   await save(page, "restored-model");

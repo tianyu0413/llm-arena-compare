@@ -13,7 +13,10 @@
   color-scheme: light;
   --bg: #fff;
   --paper: #fff;
-  --ink: #152823;
+  --ink: #132625;
+  --chart-paper: #f4f8f7;
+  --chart-grid: #dfe9e6;
+  --chart-hover: #e1f0ec;
   --sub: #526862;
   --muted: #72817e;
   --accent: #006f5e;
@@ -27,7 +30,10 @@
 }
 .dark {
   color-scheme: dark;
-  --bg: #101717;
+  --bg: #101818;
+  --chart-paper: #172322;
+  --chart-grid: #2c3b38;
+  --chart-hover: #213d36;
   --paper: #162021;
   --ink: #e8f1ed;
   --sub: #a1b7b1;
@@ -243,7 +249,7 @@ header {
   border-bottom: 1px solid var(--line);
 }
 .nav {
-  height: 57px;
+  height: 54px;
   justify-content: space-between;
 }
 .brand {
@@ -286,7 +292,7 @@ header {
 }
 .toolbar {
   gap: 28px;
-  padding: 18px 0 16px;
+  padding: 15px 0;
   scroll-margin-top: 8px;
 }
 .toolbar .tools {
@@ -308,7 +314,8 @@ header {
   position: relative;
   min-width: 0;
   gap: 7px;
-  padding: 6px 7px;
+  padding: 7px 10px;
+  background: var(--wash);
   color: var(--ink);
   border-radius: 6px;
 }
@@ -696,7 +703,7 @@ main > .bulk .clear-selection {
     width: calc(100% - 32px);
   }
   .nav {
-    height: 50px;
+    height: 48px;
   }
   .brand {
     font-size: 16px;
@@ -743,9 +750,12 @@ main > .bulk .clear-selection {
     order: 2;
     margin-left: auto;
   }
+  .current-ref {
+    padding: 6px 7px;
+  }
   .reference {
     order: 1;
-    gap: 2px;
+    gap: 6px;
     max-width: 100%;
     font-size: 12px;
   }

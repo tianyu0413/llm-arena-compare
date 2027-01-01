@@ -142,6 +142,103 @@ function navigate(event: KeyboardEvent<HTMLDivElement>) {
   }
 }
 
+// The headline compares against the top score, independently of the
+// reference chosen for bar heights. Never infer a winner from official rank.
+function ChartHeadline({
+  ranked,
+  selected,
+  unlisted,
+  colors,
+  t,
+}: Pick<Props, "colors" | "t"> & {
+  ranked: ReturnType<typeof comparison>["ranked"];
+  selected?: ReturnType<typeof comparison>["ranked"][number];
+  unlisted?: Item;
+}) {
+  const [first, second] = ranked;
+
+  const tied = first.score === second.score;
+  const marker = (item: Item) => (
+    <i aria-hidden="true" style={{ backgroundColor: colors.get(item.id) }} />
+  );
+  const name = (item: Item) => (
+    <span className={styles.subject}>
+      {marker(item)}
+      <b>{modelLabel(item, t)}</b>
+    </span>
+  );
+  if (unlisted) {
+    return (
+      <>
+        {name(unlisted)}
+        <span className={styles.lead}>
+          {unlisted.ambiguous
+            ? t("未匹配", "Unmatched")
+            : t("未上榜", "Unranked")}
+        </span>
+      </>
+    );
+  }
+  const behind = selected && selected.score < first.score;
+  if (tied && !behind) {
+    const count = ranked.filter((m) => m.score === first.score).length;
+    return (
+      <>
+        {selected && name(selected.item)}
+        <span className={styles.lead}>
+          {t("组内最高", "Top score")}
+          <strong>{first.score.toFixed(1)}</strong>
+          {selected
+            ? t("显示同分", "rounded tie")
+            : t(
+                "分 · " + count + " 个模型显示同分",
+                "· " + count + " tied as displayed",
+              )}
+        </span>
+      </>
+    );
+  }
+  const subject = behind ? selected : first;
+  const peer = behind ? first : second;
+  const gap = Math.abs(pointGap(subject.score, peer.score)).toFixed(1);
+  const peerName = modelLabel(peer.item, t);
+  // Do not single out one of several models with the same displayed score.
+  const unique = behind ? !tied : ranked[2]?.score !== peer.score;
+  const showPeer =
+    unique && peerName.length + modelLabel(subject.item, t).length <= 38;
+  const counterpart = showPeer && (
+    <span className={styles.peer}>
+      {marker(peer.item)}
+      {peerName}
+    </span>
+  );
+  const amount = <strong>{gap}</strong>;
+  return (
+    <>
+      {name(subject.item)}
+      <span className={styles.lead}>
+        {t("zh", "en") === "zh" ? (
+          <>
+            {behind ? "距组内最高" : "比组内第二名"}
+            {counterpart}
+            {!behind && "高"}
+            {amount}分
+          </>
+        ) : (
+          <>
+            {amount}
+            {behind ? "pts below" : "pts ahead of"}
+            {counterpart}
+            <span className={showPeer ? styles.compactPeer : undefined}>
+              {behind ? "top" : "2nd"}
+            </span>
+          </>
+        )}
+      </span>
+    </>
+  );
+}
+
 function Chart({
   data,
   scale,
@@ -176,11 +273,7 @@ function Chart({
   const group = kind + ":" + ranked.map((r) => r.item.id).join(",");
   const { viewport, edges, move } = useChartScroll(group, long);
   const top = ranked[0];
-  const gap = ranked.length > 1 ? pointGap(top.score, ranked[1].score) : null;
-  const tied = gap === 0;
-  const tiedCount = tied
-    ? ranked.filter((m) => m.score === top.score).length
-    : 1;
+  const allTied = ranked.length > 1 && top.score === ranked.at(-1)?.score;
   const highlighted = ranked.findIndex((m) => m.item.id === highlight);
   const active = highlighted >= edges.first && highlighted < edges.end;
   const tabStop = active
@@ -204,12 +297,18 @@ function Chart({
   const noReference = missing.some((m) => m.ambiguous && m.id === baseline)
     ? t("参照未匹配", "Reference unmatched")
     : t("参照未上榜", "Reference unavailable");
-  const allTied = tied && tiedCount === ranked.length;
+  const selected = ranked[highlighted];
+  const unlisted =
+    highlight && !selected
+      ? missing.find((m) => m.id === highlight)
+      : undefined;
+  const longReadout = long || missing.some((m) => m.name.length > 25);
   const usingLow = baseline === lowest;
   return (
     <figure
       className={styles.chart}
       data-board={kind}
+      data-even={allTied}
       data-mode={raw ? "score" : "gap"}
       data-fallback={fallback}
       data-empty-pair={emptyPair}
@@ -315,29 +414,13 @@ function Chart({
       ) : (
         <>
           <div className={styles.summary}>
-            {tied ? (
-              <span>
-                {t(
-                  "组内最高 · " + tiedCount + " 项显示同分",
-                  tiedCount + " share the top displayed score",
-                )}
-              </span>
-            ) : (
-              <span className={styles.winner}>
-                <i style={{ backgroundColor: colors.get(top.item.id) }} />
-                <b>{winner}</b>
-                {t("组内最高", "Top in group")}
-              </span>
-            )}
-            {gap !== null && !tied && (
-              <span className={styles.lead}>
-                {t(
-                  "前两名相差 " + gap.toFixed(1) + " 分",
-                  "Top two · " + gap.toFixed(1) + " pts apart",
-                )}
-              </span>
-            )}
-            {tied && <b>{top.score.toFixed(1)}</b>}
+            <div
+              className={styles.headline}
+              data-readout={selected?.item.id ?? unlisted?.id ?? ""}
+              data-long={longReadout}
+            >
+              <ChartHeadline {...{ ranked, selected, unlisted, t, colors }} />
+            </div>
             {fallback && (
               <span className={styles.fallback}>
                 {noReference +
@@ -456,7 +539,15 @@ function Chart({
                             backgroundColor: color,
                           }}
                         >
-                          <b className={styles.label}>{label}</b>
+                          <b className={styles.label}>
+                            {Math.abs(y - zero) < 4 && (
+                              <i
+                                aria-hidden="true"
+                                style={{ backgroundColor: color }}
+                              />
+                            )}
+                            {label}
+                          </b>
                         </span>
                         <span
                           className={styles.origin}

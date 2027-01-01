@@ -156,7 +156,7 @@ export function Reference({
   const low = t("各榜组内最低分", "Lowest per board");
   return (
     <label className="reference">
-      <span>{t("分差参照", "Compare to")}</span>
+      <span>{t("柱高参照", "Bar reference")}</span>
       <span className="current-ref">
         {ref && (
           <span
@@ -169,7 +169,7 @@ export function Reference({
         </b>
         <ChevronDown />
         <select
-          aria-label={t("分差参照", "Compare to")}
+          aria-label={t("柱高参照", "Bar reference")}
           value={baseline}
           onChange={(e) => onBaseline(e.target.value)}
         >

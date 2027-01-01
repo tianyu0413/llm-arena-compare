@@ -120,8 +120,23 @@ export async function verifyCharts({ browser, base, raw, folder }) {
         (await bar.boundingBox()).height < 1,
         "Tiny gaps must not fill a chart",
       );
-      if (!n)
+      const marker = bar.locator("i");
+      assert.ok(
+        await marker.isVisible(),
+        "Tiny differences retain the model color",
+      );
+      assert.equal(
+        await marker.evaluate((el) => el.style.backgroundColor),
+        await bar.evaluate((el) => el.style.backgroundColor),
+      );
+      assert.equal(await first.getAttribute("data-even"), String(!n));
+      if (!n) {
         assert.equal(await first.locator("[data-direction=zero]").count(), 2);
+        assert.match(
+          await first.locator("[data-readout]").innerText(),
+          /显示同分|tied as displayed/,
+        );
+      }
     }
     const unlisted = raw.catalog
       .filter((m) => !m.ambiguous)

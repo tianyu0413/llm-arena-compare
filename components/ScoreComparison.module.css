@@ -10,8 +10,22 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 46px;
   position: relative;
-  border-block: 1px solid var(--line);
+  --surface: var(--chart-paper);
+  --grid: var(--chart-grid);
+  --hover: var(--chart-hover);
+  isolation: isolate;
   padding-block: 11px 12px;
+}
+/* One quiet continuous plotting surface, without widening the page. */
+.grid::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--surface);
+  box-shadow: 0 0 0 100vmax var(--surface);
+  clip-path: inset(0 -100vmax);
+  pointer-events: none;
 }
 .grid::before {
   content: "";
@@ -75,7 +89,7 @@
 }
 button.title:hover,
 .controls button:enabled:hover {
-  background: var(--row);
+  background: var(--hover);
 }
 .controls {
   gap: 3px;
@@ -93,11 +107,11 @@ button.title:hover,
   height: 16px;
 }
 .summary {
-  min-height: 19px;
-  justify-content: space-between;
+  container: readout / inline-size;
+  min-height: 27px;
   flex-wrap: wrap;
   gap: 2px 10px;
-  margin: 0 0 5px;
+  margin: 0 0 3px;
 }
 .summary b {
   color: var(--ink);
@@ -117,8 +131,115 @@ button.title:hover,
 .winner b {
   overflow-wrap: anywhere;
 }
+.headline,
+.subject,
+.lead,
+.peer {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.headline {
+  width: 100%;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.headline strong {
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 675;
+  letter-spacing: -0.03em;
+}
+.subject {
+  min-width: 0;
+}
+.subject b {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.headline i,
+.label i {
+  display: inline-block;
+  background: currentColor;
+  width: 5px;
+  height: 1em;
+  border-radius: 2px;
+  flex: none;
+}
 .lead {
+  gap: 5px;
   white-space: nowrap;
+}
+.peer {
+  color: var(--ink);
+  font-weight: 525;
+  gap: 5px;
+  margin-inline: 2px;
+}
+.label i {
+  width: 4px;
+  height: 0.75em;
+  margin-right: 4px;
+}
+.compactPeer {
+  display: none;
+}
+@container readout (max-width: 620px) {
+  /* Keep both plots steady while the linked readout changes model. */
+  .headline[data-long="true"] {
+    min-height: 44px;
+  }
+}
+@container readout (max-width: 535px) {
+  .compactPeer {
+    display: inline;
+  }
+  .peer {
+    display: none;
+  }
+  .subject b {
+    font-size: 15px;
+  }
+  .headline strong {
+    font-size: 16px;
+  }
+}
+@container readout (max-width: 400px) {
+  .headline {
+    font-size: 12px;
+  }
+  .headline[data-long="true"] {
+    min-height: 36px;
+  }
+  .subject b {
+    font-size: 13px;
+  }
+  .headline strong {
+    font-size: 15px;
+  }
+  .lead {
+    gap: 3px;
+  }
+  .headline i {
+    width: 4px;
+  }
+}
+@container readout (max-width: 350px) {
+  .headline {
+    font-size: 11px;
+  }
+  .subject,
+  .headline {
+    gap: 5px;
+  }
+  .subject b {
+    font-size: 12px;
+  }
+  .headline strong {
+    font-size: 14px;
+  }
 }
 .fallback {
   flex-basis: 100%;
@@ -129,6 +250,13 @@ button.title:hover,
   color: var(--sub);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+.chart[data-even="true"] .scale span:not([data-origin="true"]) {
+  display: none;
+}
+.chart[data-even="true"] .plot {
+  background: none;
+  box-shadow: none;
 }
 .chart[data-empty-pair="true"] .empty {
   align-items: flex-start;
@@ -215,15 +343,15 @@ button.title:hover,
   outline-offset: -2px;
 }
 .column[data-active="true"] {
-  background-color: var(--wash);
+  background-color: var(--hover);
 }
 .plot {
   display: block;
   flex: none;
   height: var(--plot);
   position: relative;
-  background: linear-gradient(var(--row) 1px, transparent 1px) 0 0 / 100% 25%;
-  box-shadow: inset 0 -1px var(--row);
+  background: linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 100% 25%;
+  box-shadow: inset 0 -1px var(--grid);
 }
 .origin {
   position: absolute;
@@ -258,7 +386,7 @@ button.title:hover,
   line-height: 1.32;
   font-size: 14px;
   font-weight: 650;
-  background: var(--bg);
+  background: var(--surface);
   color: var(--ink);
   padding-inline: 3px;
   white-space: nowrap;
@@ -272,7 +400,7 @@ button.title:hover,
   font-size: 13px;
 }
 .column[data-active="true"] .label {
-  background: var(--wash);
+  background: var(--hover);
 }
 @media (hover: none) {
   .column[data-active="true"],
@@ -310,6 +438,10 @@ button.title:hover,
 .frame[data-down="true"] .caption {
   margin-top: calc(var(--space) + 2px);
 }
+.caption > span:last-child {
+  color: var(--ink);
+  font-weight: 510;
+}
 .score {
   font-size: 12px;
   font-weight: 500;
@@ -321,7 +453,7 @@ button.title:hover,
 .score b {
   color: var(--ink);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 625;
 }
 .score span {
   font-size: 11px;
@@ -384,6 +516,17 @@ button.title:hover,
     gap: 15px;
     padding-block: 13px;
   }
+  /* One quiet continuous plotting surface, without widening the page. */
+  .grid::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: var(--surface);
+    box-shadow: 0 0 0 100vmax var(--surface);
+    clip-path: inset(0 -100vmax);
+    pointer-events: none;
+  }
   .grid::before {
     display: none;
   }
@@ -397,6 +540,9 @@ button.title:hover,
     --plot: 104px;
     --space: 25px;
     --slot: 60px;
+  }
+  .chart[data-even="true"] {
+    --plot: 15px;
   }
   .empty {
     min-height: 72px;
@@ -431,8 +577,8 @@ button.title:hover,
     margin: 0 0 2px;
     gap: 0 6px;
   }
-  .summary b {
-    font-size: 12px;
+  .summary {
+    min-height: 21px;
   }
   .winner {
     gap: 5px;

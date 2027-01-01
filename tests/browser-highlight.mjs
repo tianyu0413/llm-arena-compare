@@ -93,6 +93,13 @@ export async function verifyHighlights({ browser, base, raw, save }) {
   const bars = page.locator("figure button[data-model]");
   const board = page.locator('figure[data-board="text"] button[data-model]');
   const row = (id) => page.locator('tr[data-id="' + id + '"]');
+  const positions = () =>
+    page
+      .locator("[data-plot-window]")
+      .evaluateAll((plots) =>
+        plots.map((el) => el.getBoundingClientRect().y + window.scrollY),
+      );
+  let initialPositions;
   async function inspect(id) {
     await page.waitForFunction(
       (id) => {
@@ -110,6 +117,33 @@ export async function verifyHighlights({ browser, base, raw, save }) {
       id,
       { timeout: 15000 },
     );
+    assert.deepEqual(
+      await positions(),
+      initialPositions,
+      "Highlight moved the plots",
+    );
+    for (const key of ["text", "coding"]) {
+      const readout = page.locator(
+        'figure[data-board="' + key + '"] [data-readout]',
+      );
+      assert.equal(await readout.getAttribute("data-readout"), id);
+      const scores = raw.boards[key].rows
+        .map(([i, , score]) => ({
+          id: raw.catalog[i].id,
+          value: Math.round(score * 10),
+        }))
+        .filter((m) => group.includes(m.id))
+        .sort((a, b) => b.value - a.value);
+      const [best, next] = scores;
+      const focus = scores.find((m) => m.id === id);
+      const peer = focus && focus.value < best.value ? focus : next;
+      const expected =
+        peer.value === best.value ? best.value : best.value - peer.value;
+      assert.equal(
+        await readout.locator("strong").innerText(),
+        (expected / 10).toFixed(1),
+      );
+    }
   }
   try {
     await page.addInitScript(
@@ -121,6 +155,7 @@ export async function verifyHighlights({ browser, base, raw, save }) {
     await bars.first().waitFor();
     await page.evaluate(() => document.fonts.ready);
     const colors = () => fillsIn(page);
+    initialPositions = await positions();
     const original = await colors();
     assert.equal(original.length, 12);
     assert.equal(new Set(original.map(([, c]) => c)).size, 6);
