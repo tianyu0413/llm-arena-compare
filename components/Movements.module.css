@@ -1,7 +1,6 @@
 .sheet {
   background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  border-radius: 0 0 14px 14px;
+  border-bottom: 1px solid var(--line);
   --shift-bg: color-mix(in srgb, var(--tint) 68%, var(--bg));
 }
 .sheet table {

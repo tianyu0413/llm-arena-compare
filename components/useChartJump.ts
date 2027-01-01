@@ -8,8 +8,8 @@ function modelBars(root: HTMLElement, id: string) {
   );
 }
 
-// Move only a chart that does not already show the chosen model. Native
-// scrolling on the button would also move the document and the other chart.
+// Scroll the aligned rows horizontally before deciding how much of the
+// document must move. A missing score can leave only one row to focus.
 function locate(cells: HTMLButtonElement[]) {
   for (const cell of cells) {
     const viewport = cell.closest<HTMLElement>("[data-plot-window]");

@@ -150,7 +150,7 @@ try {
   await page.locator("html.dark").waitFor();
   await shot("dark");
   await page.emulateMedia({ colorScheme: "light" });
-  const baseRef = page.getByLabel("柱高参照", { exact: true });
+  const baseRef = page.getByLabel("柱高基准", { exact: true });
   await baseRef.selectOption(saved[2]);
   await page.reload();
   await ready();

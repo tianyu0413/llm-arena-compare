@@ -47,15 +47,13 @@ export function BoardPanel({
   return (
     <Modal
       {...{ t, close }}
-      title={t("选择对比维度", "Choose a dimension")}
+      title={t("选择榜单", "Choose a board")}
       className="board-dialog"
     >
-      <p className="hint">
-        {t(
-          "右侧为本组上榜数量，可随时切换。",
-          "Coverage for this group appears on the right.",
-        )}
-      </p>
+      <div className="board-head">
+        <span>{t("榜单", "Board")}</span>
+        <span>{t("上榜数", "Coverage")}</span>
+      </div>
       <div className="board-options">
         {boardOptions.map((k) => {
           const hits = items.filter((m) => m[k]).length;
@@ -282,8 +280,14 @@ export function SourcePanel({ boards, t, close }: Common & { boards: Boards }) {
       </div>
       <p>
         {t(
-          "保留官方排名，取同榜对照日排名减本期排名，默认对照上一期。正值为上升，— 表示缺失。模型按厂商、完整版本和档位匹配，重名冲突单列。分数按一位小数显示。柱高表示与参照的同榜分差，可点柱子换参照。",
-          "Ranks are from Arena. Positive change means the rank improved since the comparison date (normally the previous release). A dash means unavailable. Matching requires provider, full version and effort. Ambiguous rows stay separate. Bars show gaps from the reference using scores rounded to one decimal. Select any bar to change the reference.",
+          "名次来自 Arena 全榜。↑2 表示比对照日上升两名，— 表示缺少数据。只有厂商、版本和推理档位都对得上，才会把两张榜里的模型放在同一列。",
+          "Ranks come from Arena. ↑2 means two places higher than on the comparison date. A dash means unavailable. Matching requires the same provider, version and effort. Ambiguous entries stay separate.",
+        )}
+      </p>
+      <p>
+        {t(
+          "分数保留一位小数。柱高默认从这组模型在各榜的最低分算起。点一根柱子，就能看到其他模型比它高几分、低几分。",
+          "Scores are rounded to one decimal. Bar heights show gaps from the lowest score in the group on each board by default. Select a bar to see differences from that model.",
         )}
       </p>
       {kinds.some((k) => boards[k].historySource === "snapshot") && (

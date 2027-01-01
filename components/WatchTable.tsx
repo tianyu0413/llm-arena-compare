@@ -244,8 +244,8 @@ function Details({
             onClick={() => onBaseline(m.id)}
           >
             {baseline === m.id
-              ? t("当前参照", "Current reference")
-              : t("设为参照", "Set as reference")}
+              ? t("当前基准", "Current reference")
+              : t("设为基准", "Set as reference")}
           </button>
         )}
       </div>

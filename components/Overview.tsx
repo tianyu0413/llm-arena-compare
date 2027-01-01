@@ -84,7 +84,10 @@ function Heading({ row, boards, t }: Group & { row: OverviewRow }) {
 
 function hint(row: OverviewRow, entry: Entry, t: Lang) {
   if (entry.value === undefined || row.field === "context") return;
-  if (!row.comparable) return t("仅此项", "Only one");
+  if (!row.comparable)
+    return row.cost
+      ? t("仅这款有报价", "Only price")
+      : t("仅这款上榜", "Only score");
   const delta = row.gap(entry.value);
   if (delta) return delta;
   if (row.leaders.length > 1)
@@ -409,7 +412,9 @@ function Summary({ row, ...group }: Group & { row: OverviewRow }) {
               </b>
               <small>
                 {!comparable
-                  ? t("仅此项", "Only one")
+                  ? cost
+                    ? t("仅这款有报价", "Only price")
+                    : t("仅这款上榜", "Only score")
                   : more
                     ? cost
                       ? t("同价", "Tie")
@@ -561,11 +566,11 @@ export function Overview({
           <p>
             {summary
               ? t(
-                  "本组最高分、最低基础价和前两名差距。",
+                  "点开一行，看其他模型差多少。",
                   "Top scores, lowest base prices and gaps to second place.",
                 )
               : t(
-                  "分差对比本组各榜最高分，价差对比最低基础价。",
+                  "分差按组内最高分算，价差按最低价算。",
                   "Gaps to each row’s top score or lowest base price.",
                 )}
           </p>

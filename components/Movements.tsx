@@ -124,7 +124,7 @@ function Summary({
             )
           : total
             ? t(
-                n + "可比，未见组内换位",
+                n + "中，组内顺序没变",
                 "No rank reversals on " + n + " with comparable ranks",
               )
             : t("暂无可比的组内名次", "Too few ranks to check order")}

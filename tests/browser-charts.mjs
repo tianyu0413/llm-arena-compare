@@ -80,17 +80,27 @@ export async function verifyCharts({ browser, base, raw, folder }) {
             return {
               id: el.dataset.model,
               name: el.innerText,
-              delta: bar.innerText.trim(),
+              score: bar.querySelector("b").innerText,
+              label: el.getAttribute("aria-label"),
               height: bar.getBoundingClientRect().height,
             };
           }),
         );
       assert.equal(bars.length, values.length);
+      assert.deepEqual(
+        bars.map((b) => b.id),
+        ids.filter((id) => tables[k].has(id)),
+      );
+      bars.sort((a, b) => Number(b.score) - Number(a.score));
       for (const [i, b] of bars.entries()) {
         const { rank, tenths } = tables[k].get(b.id);
         const diff = tenths - low;
         assert.ok(b.name.includes("#" + rank), b.name);
-        assert.equal(b.delta, diff ? "+" + (diff / 10).toFixed(1) : "最低");
+        assert.equal(b.score, (tenths / 10).toFixed(1));
+        assert.equal(
+          b.label.split(" · ").at(-1).split("，")[0],
+          diff ? "+" + (diff / 10).toFixed(1) : "0",
+        );
         if (i > 0) assert.ok(b.height <= bars[i - 1].height);
       }
     }
@@ -115,10 +125,27 @@ export async function verifyCharts({ browser, base, raw, folder }) {
       await open([text[index - 1][0], text[index][0]], ["text", "coding"]);
       await capture("gap-" + tag);
       const bar = first.locator("[data-direction]").first();
-      assert.equal((await bar.innerText()).trim(), n ? "+0.1" : "0");
+      assert.equal(
+        await bar.locator("b").innerText(),
+        (text[index - 1][1].tenths / 10).toFixed(1),
+      );
+      assert.ok(
+        (
+          await first.locator("[data-model]").first().getAttribute("aria-label")
+        ).includes(n ? " · +0.1，" : " · 0，"),
+      );
       assert.ok(
         (await bar.boundingBox()).height < 1,
         "Tiny gaps must not fill a chart",
+      );
+      const zeroMarker = await first
+        .locator('[data-direction="zero"]')
+        .last()
+        .evaluate((el) => getComputedStyle(el, "::before").content);
+      assert.equal(
+        zeroMarker,
+        "none",
+        "Zero must not get a taller painted bar than a tenth of a point",
       );
       const marker = bar.locator("i");
       assert.ok(

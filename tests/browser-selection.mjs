@@ -92,7 +92,8 @@ export async function verifySelection({ browser, base, raw, save }) {
     );
     for (const id of picks.slice(1)) await tap(check(id));
     await bar();
-    await action("对比中 3 项，返回全部模型").waitFor();
+    await action("已选 3，清除勾选").waitFor();
+    assert.match(await locator("h1").innerText(), /临时对比\s*3 \/ 20/);
     await save(page, "selected-price-toolbar");
     await tap(action("八榜对比"));
     await locator("dialog [data-mode]").waitFor();
@@ -118,7 +119,7 @@ export async function verifySelection({ browser, base, raw, save }) {
       Math.abs((await y()) - last) < 6,
       "Closing the selected matrix changed reading position",
     );
-    await tap(action("分享所选"));
+    await tap(action("复制所选链接"));
     await page.waitForFunction(async () =>
       (await navigator.clipboard.readText()).includes("models="),
     );
@@ -145,7 +146,7 @@ export async function verifySelection({ browser, base, raw, save }) {
     await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
     await action("Back to charts").waitFor();
     await action("3 selected, clear selection").waitFor();
-    await action("Comparing 3, show all models").waitFor();
+    await action("Copy selection link").waitFor();
     await bar();
     await save(page, "selected-actions-en-320");
     await tap(action("Export or remove"));

@@ -1,4 +1,3 @@
-import { Identity } from "./Identity";
 import { useActiveModel, useHighlight } from "./LinkedModels";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
@@ -19,6 +18,8 @@ import {
   type Lang,
   type Pair,
 } from "@/lib/watch";
+import { Reference } from "./Controls";
+import { Identity } from "./Identity";
 import { fitOnResize } from "./fitOnResize";
 import styles from "./ScoreComparison.module.css";
 
@@ -30,112 +31,89 @@ type Props = {
   colors: Map<string, string>;
   baseline: string;
   onBaseline: (id: string) => void;
-  onBoard?: (slot: 0 | 1) => void;
-  chooseBoard?: (slot: 0 | 1, kind: Kind) => void;
+  onBoard: (slot: 0 | 1) => void;
+  chooseBoard: (slot: 0 | 1, kind: Kind) => void;
 };
+type Series = ReturnType<typeof comparison>;
 
-// Scroll the plot, leaving the axis and the board summary fixed.
-function useChartScroll(group: string, long: boolean) {
-  const viewport = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState({
-    left: false,
-    right: false,
-    first: 0,
-    end: Infinity,
-  });
+// Names and scores travel together even
+// when one board skips a model or a touch gesture starts on the second row.
+function useColumns(group: string, length: number) {
+  const root = useRef<HTMLDivElement>(null);
+  const [page, setPage] = useState({ first: 0, end: length });
   useLayoutEffect(() => {
-    const node = viewport.current;
-    if (!node) return;
-    let first = 0,
+    const grid = root.current!;
+    const tracks = Array.from(
+      grid.querySelectorAll<HTMLElement>("[data-track]"),
+    );
+    const names = tracks[0];
+    let size = 0,
       count = 0,
-      measured = 0,
-      size = 1;
-    const inspect = () => {
-      // The scroll-snap position may change before ResizeObserver runs.
-      // Never measure a new page with the previous column width.
-      if (!count || node.clientWidth !== measured) return;
-      first = Math.max(0, Math.round(node.scrollLeft / size));
-      const end = first + count;
-      const left = node.scrollLeft > 1;
-      const right = node.scrollWidth - node.clientWidth - node.scrollLeft > 1;
-      const next = { first, end, left, right };
-      setEdges((prev) =>
-        prev.first === next.first &&
-        prev.end === end &&
-        prev.left === left &&
-        prev.right === right
-          ? prev
-          : next,
-      );
+      first = 0,
+      left = 0,
+      measured = 0;
+    const sync = (offset: number) => {
+      left = offset;
+      for (const el of tracks)
+        if (Math.abs(el.scrollLeft - left) > 0.7) el.scrollLeft = left;
+      first = Math.max(0, Math.round(left / size));
+      const end = Math.min(first + count, length);
+      setPage((p) => (p.first === first && p.end === end ? p : { first, end }));
+    };
+    const scroll = (event: Event) => {
+      const current = event.target as HTMLElement;
+      if (
+        !size ||
+        measured !== names.clientWidth ||
+        Math.abs(current.scrollLeft - left) < 0.7
+      )
+        return;
+      sync(current.scrollLeft);
     };
     const fit = () => {
-      if (!node.clientWidth) return;
+      measured = names.clientWidth;
+      if (!measured) return;
       const slot = parseFloat(
-        getComputedStyle(node).getPropertyValue("--slot"),
+        getComputedStyle(names).getPropertyValue("--slot"),
       );
-      const available = node.getBoundingClientRect().width;
-      measured = node.clientWidth;
-      count = Math.max(1, Math.floor(measured / slot));
-      node.style.setProperty("--page-size", String(count));
-      // All grid columns have the same width. Measure the layout once per
-      // board, including the case where a short group fills a larger page.
-      const length = node.firstElementChild?.childElementCount || count;
-      const width = available / Math.min(count, length);
-      const packing =
-        width <= 56
-          ? "tiny"
-          : width <= 65
-            ? "small"
-            : width <= 78
-              ? "stack"
-              : undefined;
-      if (node.dataset.packing !== packing) {
-        if (packing) node.dataset.packing = packing;
-        else delete node.dataset.packing;
-      }
-      // Keep the same leading model through a rotation. A changed board or
-      // comparison group starts at the leaders, a new reference stays put.
-      size = available / count;
-      const target = first * size;
-      if (Math.abs(target - node.scrollLeft) > 1)
-        node.scrollTo({ left: target, behavior: "instant" });
-      inspect();
+      count = Math.min(length, Math.max(1, Math.floor(measured / slot)));
+      grid.style.setProperty("--count", String(count));
+      size = names.getBoundingClientRect().width / count;
+      sync(Math.round(Math.min(first, length - count) * size));
     };
-    const stop = fitOnResize(node, fit);
-    node.addEventListener("scroll", inspect);
+    const stop = fitOnResize(names, fit);
+    tracks.forEach((el) => el.addEventListener("scroll", scroll));
     return () => {
       stop();
-      node.removeEventListener("scroll", inspect);
+      tracks.forEach((el) => el.removeEventListener("scroll", scroll));
     };
-  }, [group, long]);
-  function move(direction: number) {
-    const node = viewport.current;
-    if (node)
-      node.scrollBy({
-        left: direction * node.clientWidth,
-        behavior: "instant",
-      });
+  }, [group, length]);
+  function move(dir: number) {
+    const track = root.current?.querySelector<HTMLElement>("[data-track]");
+    if (track)
+      track.scrollBy({ left: dir * track.clientWidth, behavior: "instant" });
   }
-  return { viewport, edges, move };
+  return { root, page, move };
 }
 
 function navigate(event: KeyboardEvent<HTMLDivElement>) {
-  const focused = event.target;
-  if (!(focused instanceof HTMLButtonElement)) return;
-  const destination =
+  if (!(event.target instanceof HTMLButtonElement)) return;
+  const buttons = Array.from(event.currentTarget.querySelectorAll("button"));
+  const i = buttons.indexOf(event.target);
+  const next =
     event.key === "ArrowRight"
-      ? focused.nextElementSibling
+      ? buttons[i + 1]
       : event.key === "ArrowLeft"
-        ? focused.previousElementSibling
+        ? buttons[i - 1]
         : event.key === "Home"
-          ? focused.parentElement?.firstElementChild
+          ? buttons[0]
           : event.key === "End"
-            ? focused.parentElement?.lastElementChild
+            ? buttons.at(-1)
             : null;
-  if (destination instanceof HTMLButtonElement) {
+  if (next) {
     event.preventDefault();
-    destination.focus({ preventScroll: true });
-    destination.scrollIntoView({
+    next.focus({ preventScroll: true });
+    next.scrollIntoView({
       block: "nearest",
       inline: "nearest",
       behavior: "instant",
@@ -143,271 +121,176 @@ function navigate(event: KeyboardEvent<HTMLDivElement>) {
   }
 }
 
-// The headline compares against the top score, independently of the
-// reference chosen for bar heights. Never infer a winner from official rank.
-function ChartHeadline({
-  ranked,
-  selected,
-  unlisted,
-  colors,
+function Readout({
+  data,
+  items,
   t,
-}: Pick<Props, "colors" | "t"> & {
-  ranked: ReturnType<typeof comparison>["ranked"];
-  selected?: ReturnType<typeof comparison>["ranked"][number];
-  unlisted?: Item;
+  colors,
+  page,
+}: Pick<Props, "items" | "t" | "colors"> & {
+  data: Series;
+  page: { first: number; end: number };
 }) {
-  const [first, second] = ranked;
-  if (unlisted) {
-    return (
-      <Identity
-        m={unlisted}
-        t={t}
-        detail={
-          unlisted.ambiguous
-            ? t("未匹配", "Unmatched")
-            : t("未上榜", "Unranked")
-        }
-      />
-    );
-  }
-
-  const subject = selected ?? first;
-  const behind = subject.score < first.score;
-  const peer = behind ? first : second;
-  const tied = first.score === second.score;
-  if (tied && !behind) {
-    const count = ranked.filter((m) => m.score === first.score).length;
-    return (
-      <>
-        {selected ? (
-          <Identity
-            m={selected.item}
-            t={t}
-            detail={t("显示同分", "Tied as displayed")}
-          />
-        ) : (
-          <span className={styles.tie}>
-            <b>{t(count + " 个模型显示同分", count + " tied as displayed")}</b>
-            <small>
-              {t("名次以 Arena 为准", "Ranks as published by Arena")}
-            </small>
-          </span>
-        )}
-        <span className={styles.lead}>
-          <span>
-            <strong>{first.score.toFixed(1)}</strong> {t("分", "pts")}
-          </span>
-          <small>{t("组内最高", "Group high")}</small>
-        </span>
-      </>
-    );
-  }
-
-  const gap = Math.abs(pointGap(subject.score, peer.score)).toFixed(1);
-  const peerName = modelLabel(peer.item, t);
-  // Do not single out one of several models with the same displayed score.
-  const unique = behind ? !tied : ranked[2]?.score !== peer.score;
-  const showPeer =
-    unique &&
-    peerName.length <= 23 &&
-    peerName.length + modelLabel(subject.item, t).length <= 40;
-  const relation = behind
-    ? t("距组内最高", "Behind top")
-    : t("比第二名高", "Ahead of 2nd");
-  const detail = (
-    <>
-      <i
-        aria-hidden="true"
-        style={{ backgroundColor: colors.get(subject.item.id) }}
-      />
-      {behind ? t("得分", "Score") : t("组内最高", "Group high")}{" "}
-      {subject.score.toFixed(1)}
-      <span className={styles.official}>
-        {t("全榜", "Arena")} #{subject.rank}
-      </span>
-    </>
+  const active = useActiveModel();
+  const { ranked } = data;
+  const [top, second] = ranked;
+  const subject = ranked.find((row) => row.item.id === active) ?? top;
+  const item = items.find((m) => m.id === active) ?? subject.item;
+  const behind = subject.score < top.score;
+  const gap = behind
+    ? pointGap(top.score, subject.score)
+    : pointGap(top.score, second.score);
+  const tied = gap === 0;
+  const index = items.indexOf(item);
+  const offscreen = index < page.first || index >= page.end;
+  const name = (
+    <b title={modelLabel(item, t)}>
+      <i style={{ backgroundColor: colors.get(item.id) }} />
+      {modelLabel(item, t)}
+    </b>
   );
   return (
-    <>
-      <Identity m={subject.item} t={t} detail={detail} />
-      <span className={styles.lead} data-behind={behind}>
-        <span>
-          <strong>{gap}</strong> {t("分", "pts")}
-        </span>
-        {showPeer && (
-          <small className={styles.peer}>
-            {behind ? t("落后于 ", "Behind ") : t("比 ", "Ahead of ")}
-            {peerName}
-            {!behind && t(" 高", "")}
-          </small>
+    <div className={styles.readout} data-readout={active}>
+      {offscreen && item === subject.item ? (
+        <button
+          type="button"
+          className={styles.locate}
+          aria-label={t("定位 ", "Locate ") + modelLabel(item, t)}
+          onClick={(event) => {
+            const cell = event.currentTarget
+              .closest("figure")
+              ?.querySelector<HTMLButtonElement>(
+                'button[data-model="' + CSS.escape(item.id) + '"]',
+              );
+            cell?.focus({ preventScroll: true });
+            cell?.scrollIntoView({
+              block: "nearest",
+              inline: "center",
+              behavior: "instant",
+            });
+          }}
+        >
+          {index < page.first && <ChevronLeft />}
+          {name}
+          {index >= page.end && <ChevronRight />}
+        </button>
+      ) : (
+        name
+      )}
+      <span>
+        {item !== subject.item ? (
+          item.ambiguous ? (
+            t("未匹配", "Unmatched")
+          ) : (
+            t("未上榜", "Unranked")
+          )
+        ) : tied ? (
+          <>
+            {t("显示同分 ", "Tie at ")}
+            <strong>{top.score.toFixed(1)}</strong>
+          </>
+        ) : (
+          <>
+            {behind
+              ? t("距最高 ", "Behind by ")
+              : ranked.length === 2
+                ? t("高出 ", "Ahead by ")
+                : t("比组内第二名高 ", "Ahead by ")}
+            <strong>{gap.toFixed(1)}</strong>
+            {t(" 分", " pts")}
+          </>
         )}
-        <small className={showPeer ? styles.compactPeer : undefined}>
-          {relation}
-        </small>
       </span>
-    </>
+    </div>
   );
 }
 
-function Chart({
+function BoardRow({
   data,
   scale,
-  t,
-  boards,
-  colors,
-  pair,
   slot,
-  baseline,
-  onBaseline,
-  onBoard,
-  chooseBoard,
   suggestion,
-  emptyPair,
-  items,
+  page,
+  ...props
 }: Props & {
-  emptyPair: boolean;
-  suggestion?: { kind: Kind; hits: number };
-  slot: 0 | 1;
-  data: ReturnType<typeof comparison>;
+  data: Series;
   scale: ReturnType<typeof sharedAxis>;
+  slot: 0 | 1;
+  suggestion?: { kind: Kind; hits: number };
+  page: { first: number; end: number };
 }) {
-  const highlight = useActiveModel();
-  const onHighlight = useHighlight();
-  const kind = pair[slot];
-  const { ranked, missing, anchor, fallback, raw, points } = data;
-  const { ticks, position, zero } = scale ?? data;
-  const title = boardTitle(t, kind);
-  const date = boards[kind].date;
+  const {
+    items,
+    pair,
+    boards,
+    t,
+    baseline,
+    colors,
+    onBaseline,
+    onBoard,
+    chooseBoard,
+  } = props;
+  const active = useActiveModel(),
+    highlight = useHighlight();
+  const kind = pair[slot],
+    date = boards[kind].date,
+    title = boardTitle(t, kind);
   const heading = useRef<HTMLButtonElement>(null);
-  const long = ranked.some((m) => m.item.name.length > 25);
-  const group = kind + ":" + ranked.map((r) => r.item.id).join(",");
-  const { viewport, edges, move } = useChartScroll(group, long);
-  const top = ranked[0];
-  const allTied = ranked.length > 1 && top.score === ranked.at(-1)?.score;
-  const highlighted = ranked.findIndex((m) => m.item.id === highlight);
-  const active = highlighted >= edges.first && highlighted < edges.end;
-  const tabStop = active
-    ? highlighted
-    : Math.min(edges.first, ranked.length - 1);
-  const winner = !top ? "" : modelLabel(top.item, t);
-  const missingLabel = (ambiguous: boolean) =>
-    ambiguous ? t("未匹配", "Unmatched") : t("未上榜", "Unranked");
-  const labels = [false, true]
-    .flatMap((ambiguous) => {
-      const group = missing.filter((m) => !!m.ambiguous === ambiguous);
-      return group.length
-        ? [
-            missingLabel(ambiguous) +
-              " · " +
-              group.map((m) => modelLabel(m, t)).join(t("、", ", ")),
-          ]
-        : [];
-    })
-    .join("　");
-  const noReference = missing.some((m) => m.ambiguous && m.id === baseline)
-    ? t("参照未匹配", "Reference unmatched")
-    : t("参照未上榜", "Reference unavailable");
-  const selected = ranked[highlighted];
-  const unlisted =
-    highlight && !selected
-      ? missing.find((m) => m.id === highlight)
-      : undefined;
-  const longReadout = items.some((m) => modelLabel(m, t).length > 23);
-  const usingLow = baseline === lowest;
+  const { ranked, raw, anchor, points, fallback } = data;
+  const { ticks, zero, position } = scale ?? data;
+  const top = ranked[0],
+    even = !raw && top.score === ranked.at(-1)?.score;
+  const rows = new Map(ranked.map((row) => [row.item.id, row]));
+  const visible = items
+    .slice(page.first, page.end)
+    .filter((m) => rows.has(m.id));
+  const tabStop =
+    visible.find((m) => m.id === active) ?? visible[0] ?? top?.item;
+  const normal = baseline === lowest && !fallback;
   return (
     <figure
       className={styles.chart}
       data-board={kind}
-      data-even={allTied}
       data-mode={raw ? "score" : "gap"}
+      data-even={even}
       data-fallback={fallback}
-      data-empty-pair={emptyPair}
+      data-relative={!normal}
       aria-label={title}
     >
       <figcaption>
-        {onBoard ? (
-          <button
-            ref={heading}
-            type="button"
-            className={styles.title}
-            aria-haspopup="dialog"
-            onClick={() => onBoard(slot)}
-          >
-            {title}
-            <ChevronDown />
-          </button>
-        ) : (
-          <b className={styles.title}>{title}</b>
-        )}
-        {emptyPair && (
-          <span className={styles.anchorHint}>
-            0/{items.length} {t("上榜", "listed")}
-          </span>
-        )}
-        {!raw &&
-          usingLow &&
-          anchor !== undefined &&
-          !allTied &&
-          (edges.right || edges.left) && (
-            <span
-              className={styles.anchorHint}
-              title={t(
-                "分差参照本组最低分",
-                "Gaps above the lowest score in this group",
-              )}
-            >
-              {t("最低 ", "Low ")}
-              {anchor.toFixed(1)}
-            </span>
-          )}
+        <button
+          className={styles.title}
+          ref={heading}
+          type="button"
+          onClick={() => onBoard(slot)}
+          aria-haspopup="dialog"
+        >
+          {title}
+          <ChevronDown />
+        </button>
         <time dateTime={date} title={date}>
           <span className="sr-only">{date}</span>
-          <span aria-hidden="true">
-            <span>{date.slice(0, 5)}</span>
-            {date.slice(5)}
-          </span>
+          <span aria-hidden="true">{date.slice(5).replace("-", "/")}</span>
         </time>
-        {!raw && (edges.left || edges.right) && (
-          <span className={styles.controls}>
-            <button
-              type="button"
-              disabled={!edges.left}
-              aria-label={t("查看前面的模型", "Previous models")}
-              onClick={() => move(-1)}
-            >
-              <ChevronLeft />
-            </button>
-            <button
-              type="button"
-              disabled={!edges.right}
-              aria-label={t("查看更多模型", "More models")}
-              onClick={() => move(1)}
-            >
-              <ChevronRight />
-            </button>
-          </span>
+        {!raw && <Readout {...{ items, t, data, colors, page }} />}
+        {fallback && (
+          <small>
+            {t("基准缺榜，改用最高分", "No baseline, using top score")}
+          </small>
         )}
       </figcaption>
       {raw ? (
         <div className={styles.empty}>
-          {top && (
-            <div className={styles.winner} data-result-only={top.item.id}>
-              <i style={{ backgroundColor: colors.get(top.item.id) }} />
-              <b title={winner}>{top.item.name}</b>
-              <span>#{top.rank}</span>
-              <b>{top.score.toFixed(1)}</b>
-            </div>
-          )}
-          {!emptyPair && (
-            <span>
-              {top
-                ? t("仅 1 项有成绩，暂无可比分差", "Only one score available")
-                : t("本组模型暂无此榜数据", "No results on this board")}
+          {top ? (
+            <span data-result-only={top.item.id}>
+              {modelLabel(top.item, t)} <b>{top.score.toFixed(1)}</b> #
+              {top.rank} · {t("仅这款上榜", "Only score")}
             </span>
+          ) : (
+            t("所选模型都未上榜", "None of these models are ranked")
           )}
-          {chooseBoard && suggestion && (
+          {suggestion && (
             <button
-              type="button"
               className="plain"
               onClick={() => {
                 chooseBoard(slot, suggestion.kind);
@@ -415,217 +298,224 @@ function Chart({
               }}
               data-switch={suggestion.kind}
             >
-              {t("改看", "See")} {boardTitle(t, suggestion.kind)} ·{" "}
-              {suggestion.hits}/{items.length}
-              <ChevronRight />
+              {t("改看", "Try")} {boardTitle(t, suggestion.kind)} (
+              {suggestion.hits}/{items.length}) <ChevronRight />
             </button>
           )}
         </div>
       ) : (
-        <>
-          <div className={styles.summary}>
-            <div
-              className={styles.headline}
-              data-readout={selected?.item.id ?? unlisted?.id ?? ""}
-              data-long={longReadout}
-            >
-              <ChartHeadline {...{ ranked, selected, unlisted, t, colors }} />
-            </div>
-            {fallback && (
-              <span className={styles.fallback}>
-                {noReference +
-                  t(" · 与本组最高分比较", " · gaps to the highest score here")}
-              </span>
-            )}
-          </div>
-          <div className={styles.frame} data-down={zero !== 0} data-long={long}>
-            <div className={styles.scale} aria-hidden="true">
-              {ticks.map((tick, i) => (
-                <span
-                  key={tick}
-                  style={{ bottom: i * 25 + "%" }}
-                  data-origin={tick === 0}
-                >
-                  {tick > 0 ? "+" : tick < 0 ? "−" : ""}
-                  {Math.abs(tick)}
-                </span>
-              ))}
-            </div>
-            <div
-              ref={viewport}
-              data-plot-window=""
-              className={styles.viewport}
-              onKeyDown={navigate}
-            >
-              <div
-                className={styles.columns}
-                data-active={active}
-                style={{
-                  width: `calc(100% * ${ranked.length} / var(--page-size, ${ranked.length}))`,
-                  gridTemplateColumns: `repeat(${ranked.length},minmax(0,1fr))`,
-                }}
+        <div className={styles.frame} data-down={zero !== 0}>
+          <div className={styles.scale} aria-hidden="true">
+            {ticks.map((tick, i) => (
+              <span
+                key={tick}
+                data-origin={tick === 0}
+                style={{ bottom: i * 25 + "%" }}
               >
-                {ranked.map(({ item, score, rank }, index) => {
-                  const model = modelLabel(item, t);
-                  const color = colors.get(item.id);
-                  const point = points(score);
-                  const y = position(point);
-                  const isReference = baseline === item.id;
-                  const delta =
-                    anchor === undefined ? "" : difference(score, anchor);
-                  const label = isReference
-                    ? t("参照", "Ref")
-                    : point !== 0 || allTied
-                      ? delta
-                      : usingLow
-                        ? t("最低", "Low")
-                        : !baseline || fallback
-                          ? t("最高", "Top")
-                          : delta;
-                  const description = [
-                    model,
-                    !item.ambiguous && "#" + rank,
-                    score.toFixed(1),
-                    label,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ");
+                {tick > 0 ? "+" : tick < 0 ? "−" : ""}
+                {Math.abs(tick)}
+              </span>
+            ))}
+          </div>
+          <div
+            className={styles.track}
+            data-track=""
+            data-plot-window=""
+            onKeyDown={navigate}
+          >
+            <div className={styles.columns}>
+              {items.map((item) => {
+                const row = rows.get(item.id);
+                const name = modelLabel(item, t);
+                if (!row)
                   return (
-                    <button
-                      type="button"
+                    <span
+                      className={styles.absent}
                       key={item.id}
-                      className={styles.column}
-                      data-model={item.id}
-                      data-active={active && item.id === highlight}
-                      data-reference={isReference}
-                      data-anchor={point === 0}
-                      aria-pressed={isReference}
-                      tabIndex={index === tabStop ? 0 : -1}
-                      aria-keyshortcuts="ArrowLeft ArrowRight Home End"
-                      onClick={(e) => {
-                        if (e.detail) onHighlight("");
-                        onBaseline(item.id);
-                      }}
-                      onPointerMove={(e) => {
-                        if (e.pointerType === "mouse" && highlight !== item.id)
-                          onHighlight(item.id);
-                      }}
-                      onPointerLeave={(e) => {
-                        if (
-                          e.pointerType === "mouse" &&
-                          highlight === item.id &&
-                          !e.currentTarget.matches(":focus-visible")
-                        )
-                          onHighlight("");
-                      }}
-                      onFocus={(e) => {
-                        if (e.currentTarget.matches(":focus-visible"))
-                          onHighlight(item.id);
-                      }}
-                      onBlur={() => onHighlight("")}
-                      title={
-                        description +
-                        (isReference
-                          ? ""
-                          : t(" · 设为分差参照", " · Use as reference"))
-                      }
-                      aria-label={
-                        description + t("，设为参照", " · Use as reference")
-                      }
+                      data-missing={item.id}
+                      data-active={item.id === active}
+                      title={name}
                     >
-                      <span className={styles.plot}>
-                        <span
-                          className={styles.bar}
-                          data-direction={
-                            point < 0
-                              ? "negative"
-                              : point > 0
-                                ? "positive"
-                                : "zero"
-                          }
-                          style={{
-                            bottom: Math.min(y, zero) + "%",
-                            height: Math.abs(y - zero) + "%",
-                            backgroundColor: color,
-                          }}
-                        >
-                          <b className={styles.label}>
-                            {Math.abs(y - zero) < 4 && (
-                              <i
-                                aria-hidden="true"
-                                style={{ backgroundColor: color }}
-                              />
-                            )}
-                            {label}
-                          </b>
-                        </span>
-                        <span
-                          className={styles.origin}
-                          style={{ bottom: zero + "%" }}
-                        />
-                      </span>
-                      <span className={styles.caption}>
-                        <span className={styles.modelName}>{item.name}</span>
-                        <span className={styles.score}>
-                          <b>{score.toFixed(1)}</b>
-                          <span className={styles.wideRank}>#{rank}</span>
-                        </span>
-                      </span>
-                    </button>
+                      {item.ambiguous
+                        ? t("未匹配", "Unmatched")
+                        : t("未上榜", "Unranked")}
+                    </span>
                   );
-                })}
-              </div>
+                const { score, rank } = row;
+                const point = points(score),
+                  y = position(point),
+                  color = colors.get(item.id),
+                  reference = baseline === item.id;
+                const delta =
+                  anchor === undefined ? "" : difference(score, anchor);
+                const label = reference ? t("基准", "Ref") : delta;
+                const description = [
+                  name,
+                  "#" + rank,
+                  score.toFixed(1),
+                  label,
+                ].join(" · ");
+                return (
+                  <button
+                    key={item.id}
+                    className={styles.column}
+                    type="button"
+                    data-model={item.id}
+                    data-active={item.id === active}
+                    data-anchor={point === 0}
+                    data-reference={reference}
+                    aria-pressed={reference}
+                    tabIndex={item === tabStop ? 0 : -1}
+                    aria-keyshortcuts="ArrowLeft ArrowRight Home End"
+                    aria-label={
+                      description + t("，设为比较基准", ", set as reference")
+                    }
+                    title={
+                      description +
+                      t("，点击设为基准", ", click to set reference")
+                    }
+                    onClick={(e) => {
+                      if (e.detail) highlight("");
+                      onBaseline(item.id);
+                    }}
+                    onPointerMove={(e) => {
+                      if (e.pointerType === "mouse") highlight(item.id);
+                    }}
+                    onPointerLeave={(e) => {
+                      if (
+                        e.pointerType === "mouse" &&
+                        !e.currentTarget.matches(":focus-visible")
+                      )
+                        highlight("");
+                    }}
+                    onFocus={(e) => {
+                      if (e.currentTarget.matches(":focus-visible"))
+                        highlight(item.id);
+                    }}
+                    onBlur={() => highlight("")}
+                  >
+                    <span className={styles.plot}>
+                      <span
+                        className={styles.bar}
+                        data-direction={
+                          point < 0
+                            ? "negative"
+                            : point > 0
+                              ? "positive"
+                              : "zero"
+                        }
+                        style={{
+                          bottom: Math.min(y, zero) + "%",
+                          height: Math.abs(y - zero) + "%",
+                          backgroundColor: color,
+                        }}
+                      >
+                        <span className={styles.label}>
+                          {Math.abs(y - zero) < 4 && (
+                            <i aria-hidden style={{ backgroundColor: color }} />
+                          )}
+                          <b>{normal ? score.toFixed(1) : label}</b>
+                          <span>
+                            {!normal && score.toFixed(1) + " "}#{rank}
+                          </span>
+                        </span>
+                      </span>
+                      <span
+                        className={styles.origin}
+                        style={{ bottom: zero + "%" }}
+                      />
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
-          {missing.length > 0 &&
-            (missing.length > 2 ? (
-              <details className={styles.missing}>
-                <summary>
-                  {t(
-                    "暂无可比成绩 · " + missing.length,
-                    "No comparable score · " + missing.length,
-                  )}
-                </summary>
-                {labels}
-              </details>
-            ) : (
-              <p className={styles.missing}>{labels}</p>
-            ))}
-        </>
+        </div>
       )}
     </figure>
   );
 }
 
 export function ScoreComparison(props: Props) {
-  const charts = props.pair.map((k) =>
-    comparison(props.items, k, props.baseline),
-  );
-  // Agent index points and preference score points have different units.
-  const scale = props.pair.includes("agent")
+  const { items, pair, t } = props;
+  const charts = pair.map((kind) => comparison(items, kind, props.baseline));
+  const scale = pair.includes("agent")
     ? undefined
     : sharedAxis(charts[0], charts[1]);
-  const emptyPair = charts.every((chart) => !chart.ranked.length);
-  const options = charts.some((c) => c.raw)
-    ? alternatives(props.items, props.pair)
-    : [];
-  // Put the best alternative on the emptier side, preserving a lone score.
+  const options = charts.some((c) => c.raw) ? alternatives(items, pair) : [];
   const priority = charts[0].ranked.length <= charts[1].ranked.length ? 0 : 1;
+  const active = useActiveModel(),
+    highlight = useHighlight();
+  const group = items.map((m) => m.id).join(",") + ":" + pair.join();
+  const { root, page, move } = useColumns(group, items.length);
+  const scroll = page.first > 0 || page.end < items.length;
   return (
-    <div className={styles.comparison}>
-      <div className={styles.grid} data-plots>
+    <section
+      className={styles.comparison}
+      aria-label={t("分数对比", "Score comparison")}
+    >
+      <div
+        ref={root}
+        className={styles.grid}
+        data-plots=""
+        data-long={items.some((m) => m.name.length > 25)}
+      >
+        <div className={styles.legend}>
+          <div className={styles.settings}>
+            <Reference {...props} />
+            {scroll && (
+              <div className={styles.pager}>
+                <button
+                  type="button"
+                  aria-label={t("查看前面的模型", "Previous models")}
+                  disabled={!page.first}
+                  onClick={() => move(-1)}
+                >
+                  <ChevronLeft />
+                </button>
+                <span>
+                  {page.first + 1}–{page.end} / {items.length}
+                </span>
+                <button
+                  type="button"
+                  aria-label={t("查看更多模型", "More models")}
+                  disabled={page.end === items.length}
+                  onClick={() => move(1)}
+                >
+                  <ChevronRight />
+                </button>
+              </div>
+            )}
+          </div>
+          <div className={styles.track} data-track="">
+            <div className={styles.columns}>
+              {items.map((m) => (
+                <div
+                  className={styles.name}
+                  key={m.id}
+                  data-name={m.id}
+                  data-active={m.id === active}
+                  onPointerMove={(e) => {
+                    if (e.pointerType === "mouse") highlight(m.id);
+                  }}
+                  onPointerLeave={() => highlight("")}
+                >
+                  <Identity m={m} t={t} compact />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
         {([0, 1] as const).map((slot) => (
-          <Chart
+          <BoardRow
             key={slot}
             {...props}
-            slot={slot}
-            emptyPair={emptyPair}
+            {...{ slot, page, scale }}
             data={charts[slot]}
             suggestion={options[slot === priority ? 0 : 1]}
-            scale={scale}
           />
         ))}
       </div>
-    </div>
+    </section>
   );
 }

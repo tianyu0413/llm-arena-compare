@@ -306,6 +306,21 @@ try {
   const raw = await (await page.request.get(base + "/api/arena")).json();
   await page.goto(base);
   await rows.first().waitFor();
+  await button("EN").tap();
+  for (const width of [320, 375, 390, 440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await settle();
+    const title = await page.locator(".toolbar h1").boundingBox();
+    const add = await button("Add models").boundingBox();
+    assert.ok(
+      Math.abs(title.y + title.height / 2 - add.y - add.height / 2) < 3,
+      "Toolbar wraps at " + width,
+    );
+    assert.ok(add.x + add.width <= width);
+    assert.ok(await button("All boards").isVisible());
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button("中文").tap();
   await addAndCompare(raw);
   console.log("Mobile add, opt-in compare and selection isolation passed");
   await verifyPrices(raw);

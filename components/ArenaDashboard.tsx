@@ -8,7 +8,6 @@ import {
   ChevronDown,
   Clock3,
   TableProperties,
-  X,
   Link2,
   Plus,
   RefreshCw,
@@ -48,7 +47,7 @@ import {
 } from "@/lib/watch";
 
 import { AddModels } from "./AddModels";
-import { Header, Themes, Reference, SelectionOptions } from "./Controls";
+import { Header, Themes, SelectionOptions } from "./Controls";
 import { Modal } from "./Modal";
 import { SamplePicker, EmptyWatchlist } from "./Starters";
 import { SoloProfile } from "./SoloProfile";
@@ -384,14 +383,11 @@ function Workspace({
     .filter((k) => boards[k].stale)
     .map((k) => boardName(t, k));
   const title = shared
-    ? t("分享的对比", "Shared comparison")
-    : t("我的自选", "My watchlist");
+    ? t("分享的对比", "Shared list")
+    : focus
+      ? t("临时对比", "Comparing")
+      : t("我的自选", "My watchlist");
   const addLabel = t("添加模型", "Add models");
-  const comparing = t(
-    "对比中 " + selected.length + " 项",
-    "Comparing " + selected.length,
-  );
-
   function choose(ids: string[], pair: Pair) {
     if (legacy) leave();
     select([]);
@@ -424,7 +420,10 @@ function Workspace({
         <div className="toolbar">
           <h1>
             {title}
-            <span>{ids.length}</span>
+            <span>
+              {focus && selected.length + " / "}
+              {ids.length}
+            </span>
             {s.example && !shared && !selected.length && !legacy && (
               <button
                 className="sample-trigger"
@@ -437,21 +436,10 @@ function Workspace({
               </button>
             )}
           </h1>
-          {chartItems.length > 1 && (
-            <Reference {...common} items={chartItems} />
-          )}
-          {focus && (
-            <button
-              className="focus-label"
-              onClick={() => select([])}
-              aria-label={comparing + t("，返回全部模型", ", show all models")}
-            >
-              {comparing} <X />
-            </button>
-          )}
           {chartItems.length > 1 && !focus && (
             <button
               className="plain overview"
+              title={t("八榜对比", "All boards")}
               onClick={() => open("overview")}
               aria-haspopup="dialog"
             >
@@ -488,16 +476,18 @@ function Workspace({
                 </>
               ) : (
                 <>
-                  {!selected.length && (
-                    <button
-                      className="secondary share-all"
-                      onClick={share}
-                      aria-label={t("分享对比", "Share comparison")}
-                    >
-                      <Link2 />
-                      <span>{t("分享", "Share")}</span>
-                    </button>
-                  )}
+                  <button
+                    className="secondary share-all"
+                    onClick={share}
+                    aria-label={
+                      selected.length
+                        ? t("分享所选", "Share selected")
+                        : t("分享对比", "Share comparison")
+                    }
+                  >
+                    <Link2 />
+                    <span>{t("分享", "Share")}</span>
+                  </button>
                   <button
                     className="primary add-action"
                     onClick={add}
@@ -671,12 +661,14 @@ function Workspace({
           <EmptyWatchlist {...{ t, add, all, choose }} />
         )}
         <footer>
-          <span>
-            {t(
-              "Arena 榜单 · 分数仅限同榜比较，微小分差未必代表稳定优势。",
-              "Arena boards · Compare within a board only. Small gaps may be noise.",
-            )}
-          </span>
+          {ids.length > 1 && (
+            <span>
+              {t(
+                "只在同一张榜内比较分数。分差很小时，名次可能随样本变化。",
+                "Compare scores within a board. Small gaps can shift with new samples.",
+              )}
+            </span>
+          )}
           <button className="plain" onClick={() => open("source")}>
             {t("数据来源", "Sources")}
             <ChevronDown />

@@ -11,37 +11,35 @@
 }
 :root {
   color-scheme: light;
-  --bg: #f3f6f8;
+  --bg: #ffffff;
   --paper: #fff;
-  --ink: #122434;
-  --chart-grid: #d9e1e7;
-  --chart-hover: #e8f5f2;
-  --sub: #536577;
-  --muted: #758491;
-  --accent: #007866;
-  --tint: #e5f5ef;
-  --red: #aa3c31;
-  --line: #dde5ea;
-  --row: #eaf0f3;
-  --wash: #f6f8fa;
-  --solid: #007d68;
-  --solid-hover: #006452;
+  --ink: #132423;
+  --chart-hover: #e8f6f2;
+  --sub: #536762;
+  --muted: #758581;
+  --accent: #006c58;
+  --tint: #e0f5ed;
+  --red: #b3402f;
+  --line: #d8e2df;
+  --row: #eaf0ed;
+  --wash: #f3f7f6;
+  --solid: #006c58;
+  --solid-hover: #004f41;
 }
 .dark {
   color-scheme: dark;
-  --bg: #0c131a;
-  --chart-grid: #344150;
-  --chart-hover: #203c3c;
-  --paper: #151f29;
-  --ink: #f0f5fa;
-  --sub: #abbece;
-  --muted: #8ba19c;
-  --accent: #67dfbe;
-  --tint: #163e36;
+  --bg: #101817;
+  --chart-hover: #183834;
+  --paper: #101817;
+  --ink: #edf6f3;
+  --sub: #a5bab5;
+  --muted: #8da49d;
+  --accent: #60eac4;
+  --tint: #133c35;
   --red: #ff998b;
-  --line: #2a3945;
-  --row: #223340;
-  --wash: #1b2732;
+  --line: #2f403c;
+  --row: #25332f;
+  --wash: #192624;
   --solid: #087967;
   --solid-hover: #096e5e;
 }
@@ -122,7 +120,7 @@ h1 {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  font-size: 26px;
+  font-size: 25px;
 }
 h1 span {
   font-size: 16px;
@@ -225,7 +223,7 @@ input[type="checkbox"]:indeterminate:after {
 }
 
 .wrap {
-  width: min(1220px, 92%);
+  width: min(1260px, 92%);
   margin: auto;
 }
 .nav,
@@ -244,27 +242,38 @@ footer,
   align-items: center;
 }
 header {
-  background: var(--paper);
-  border-bottom: 1px solid var(--line);
+  background: #0a302e;
+  color: white;
+}
+.nav button {
+  color: #d2e6e1;
+  border-radius: 4px;
+}
+.nav button:hover {
+  background: #ffffff1c;
+  color: white;
+}
+.nav button:focus-visible {
+  outline-color: #89ffe0;
+}
+.nav .divider {
+  background: #ffffff40;
 }
 .nav {
-  height: 60px;
+  height: 56px;
   justify-content: space-between;
 }
 .brand {
-  font-size: 20px;
-  font-weight: 690;
-  letter-spacing: -0.8px;
+  font-size: 19px;
+  font-weight: 640;
+  letter-spacing: -0.65px;
   gap: 10px;
   white-space: nowrap;
 }
 .brand small {
-  display: block;
   font-size: 11px;
-  line-height: 1.3;
-  font-weight: 500;
-  color: var(--sub);
-  letter-spacing: normal;
+  color: #c8ded9;
+  letter-spacing: 0;
 }
 .brand span {
   width: 32px;
@@ -291,7 +300,7 @@ header {
 }
 .toolbar {
   gap: 24px;
-  padding: 22px 0 18px;
+  padding: 24px 0 20px;
   scroll-margin-top: 8px;
 }
 .toolbar .tools {
@@ -300,7 +309,7 @@ header {
 .toolbar .tools button {
   font-size: 14px;
   min-height: 38px;
-  border-radius: 9px;
+  border-radius: 5px;
 }
 .toolbar .tools .primary {
   padding-inline: 16px;
@@ -320,9 +329,7 @@ header {
   }
 }
 .reference {
-  max-width: 42%;
-  gap: 7px;
-  font-size: 13px;
+  min-width: 0;
   color: var(--sub);
   white-space: nowrap;
 }
@@ -335,11 +342,7 @@ header {
   position: relative;
   min-width: 0;
   gap: 7px;
-  padding: 8px 11px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--ink);
-  border-radius: 6px;
+  border-radius: 3px;
 }
 .current-ref b {
   font-weight: 565;
@@ -389,13 +392,8 @@ main {
 .details-heading {
   gap: 14px;
   min-height: var(--list-bar);
-  padding-inline: 16px;
   background: var(--paper);
-  border-radius: 14px 14px 0 0;
-  box-shadow:
-    0 -1px 0 0 var(--line),
-    1px 0 0 0 var(--line),
-    -1px 0 0 0 var(--line);
+  margin-top: 14px;
 }
 .views {
   display: flex;
@@ -570,23 +568,6 @@ main > .bulk .clear-selection {
     gap: 14px;
   }
 }
-.reference {
-  min-width: 0;
-}
-.focus-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--accent);
-  gap: 4px;
-  padding: 5px 7px;
-  background: var(--tint);
-  border-radius: 5px;
-  white-space: nowrap;
-}
-.focus-label svg {
-  width: 14px;
-  height: 14px;
-}
 .toast {
   position: fixed;
   z-index: 3;
@@ -596,16 +577,6 @@ main > .bulk .clear-selection {
   width: max-content;
   max-width: 96vw;
   justify-content: center;
-  gap: 6px;
-  background: var(--paper);
-  padding: 8px 11px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  box-shadow:
-    0 6px 29px #031d1f20,
-    0 2px 5px #031d1f08;
-}
-.toast {
   background: var(--ink);
   color: var(--bg);
   font-size: 13px;
@@ -630,9 +601,7 @@ main > .bulk .clear-selection {
   min-height: 54vh;
 }
 .empty {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 16px;
+  border-block: 1px solid var(--line);
 }
 .new-list {
   padding: clamp(25px, 7vh, 68px) 0;
@@ -675,9 +644,6 @@ main > .bulk .clear-selection {
   }
   .toolbar h1:has(.sample-trigger) {
     gap: 4px;
-  }
-  .add-action .long-label {
-    display: none;
   }
 }
 @media (max-width: 365px) {
@@ -725,9 +691,6 @@ main > .bulk .clear-selection {
   .toolbar {
     gap: 16px;
   }
-  .reference {
-    max-width: 39%;
-  }
 }
 @media (max-width: 780px) {
   .wrap {
@@ -740,6 +703,7 @@ main > .bulk .clear-selection {
     font-size: 16px;
     gap: 7px;
   }
+
   .brand span {
     width: 25px;
     height: 25px;
@@ -778,27 +742,13 @@ main > .bulk .clear-selection {
     gap: 4px;
     min-height: 35px;
   }
-  .focus-label {
-    order: 2;
-    margin-left: auto;
-  }
-  .current-ref {
-    padding: 6px 7px;
-  }
-  .reference {
-    order: 1;
-    gap: 6px;
-    max-width: 100%;
-    font-size: 12px;
-  }
   main:not(.with-selection) {
     --list-bar: 44px;
   }
   .details-heading {
     /* The separate selection bar gets 50px. Keep the view tabs steady. */
     min-height: 44px;
-    border-radius: 12px 12px 0 0;
-    padding-inline: 10px;
+
     gap: 8px;
   }
   .views {
@@ -850,9 +800,6 @@ main > .bulk .clear-selection {
   }
   .shared h1 {
     font-size: 18px;
-  }
-  .toolbar .reference {
-    flex-basis: 100%;
   }
 }
 @media (max-width: 430px) {
@@ -915,26 +862,78 @@ main > .bulk .clear-selection {
 }
 @media (max-width: 780px) {
   .toolbar .overview {
-    order: 2;
-    gap: 5px;
+    gap: 4px;
     font-size: 12px;
-    min-height: 28px;
-    padding: 0 1px 0 5px;
+    padding: 0 3px;
   }
   .toolbar .overview + .tools {
-    margin-left: auto;
+    margin-left: 0;
   }
-  .toolbar .reference:has(~ .overview) {
-    flex-basis: calc(100% - 104px);
-    max-width: calc(100% - 104px);
+  .details-heading {
+    margin-top: 6px;
   }
-  .toolbar .focus-label {
-    order: 1;
-    margin-left: auto;
+}
+@media (max-width: 500px) {
+  .toolbar .overview svg {
+    display: none;
   }
-  .toolbar:has(.focus-label) .reference {
-    flex-basis: calc(100% - 115px);
-    max-width: calc(100% - 115px);
+  .add-action .long-label {
+    display: none;
+  }
+
+  .toolbar .tools {
+    gap: 5px;
+  }
+  .toolbar .share-all {
+    min-width: 32px;
+    border: none;
+  }
+  .toolbar .tools .primary {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 375px) {
+  .toolbar .tools .primary {
+    padding-inline: 7px;
+  }
+  .toolbar .tools button svg {
+    width: 14px;
+  }
+  .toolbar .overview {
+    padding-inline: 0;
+  }
+  .toolbar .tools {
+    gap: 2px;
+  }
+  .toolbar {
+    gap: 4px;
+  }
+  .toolbar .add-action svg {
+    display: none;
+  }
+  .toolbar .tools .share-all {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 410px) {
+  .toolbar:lang(en) h1 {
+    font-size: 18px;
+  }
+  .toolbar:lang(en) .add-action svg {
+    display: none;
+  }
+  .toolbar:lang(en) .tools .share-all {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 365px) {
+  .toolbar:lang(en) .overview {
+    font-size: 0;
+    gap: 0;
+    min-width: 32px;
+  }
+  .toolbar:lang(en) .overview svg {
+    display: block;
   }
 }
 @media (max-width: 430px) {
@@ -980,9 +979,6 @@ main > .bulk .clear-selection {
   }
 }
 @media (max-width: 395px) {
-  .details-heading {
-    padding-inline: 6px;
-  }
   .details-heading .views {
     gap: 11px;
   }

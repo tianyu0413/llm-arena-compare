@@ -18,8 +18,7 @@ export async function verifyChartRotation({ browser, base, raw, save }) {
   });
   const errors = [];
   await trackPageErrors(page, errors);
-  const chart = page.locator('figure[data-board="text"]');
-  const more = chart.getByRole("button", { name: "查看更多模型" });
+  const more = page.getByRole("button", { name: "查看更多模型" });
 
   async function check(wanted, width, height) {
     if (width) await page.setViewportSize({ width, height });
@@ -53,10 +52,20 @@ export async function verifyChartRotation({ browser, base, raw, save }) {
       ["text", "coding"],
     );
     assert.deepEqual(plots[0].order, ids.slice(0, plots[0].order.length));
-    // The untouched board must stay on its own first page.
+    // Board scores and model names travel together.
     const first = Math.min(wanted, plots[0].order.length - plots[0].count);
+    const headers = await page.locator("[data-name]").evaluateAll((nodes) =>
+      nodes
+        .filter((node) => {
+          const clip = node.closest("[data-track]").getBoundingClientRect(),
+            box = node.getBoundingClientRect();
+          return box.right > clip.left + 1 && box.left < clip.right - 1;
+        })
+        .map((node) => node.dataset.name),
+    );
     for (const plot of plots) {
-      const start = plot.key === "text" ? first : 0;
+      assert.deepEqual(plot.visible, headers);
+      const start = first;
       const expected = plot.order.slice(start, start + plot.count);
       assert.deepEqual(
         plot.visible,
@@ -79,6 +88,19 @@ export async function verifyChartRotation({ browser, base, raw, save }) {
     await page.goto(base);
     await more.waitFor();
     const { count } = await check(0);
+    // The first group is ordered by text score. Move the leader off screen,
+    // then use the readout to locate its column on both boards.
+    await more.tap();
+    await check(count);
+    await page.locator('figure[data-board="text"] [data-readout] button').tap();
+    await check(0);
+    assert.equal(
+      await page
+        .locator("figure [data-model]:focus")
+        .getAttribute("data-model"),
+      ids[0],
+    );
+    assert.equal(await page.locator(".reference select").inputValue(), "low");
     // Going from dense columns to two models also changes the label height.
     const boxes = page.locator("tr[data-id] input[type=checkbox]");
     await boxes.nth(0).check();

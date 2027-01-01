@@ -5,8 +5,8 @@ import {
   Clipboard,
   Download,
   Info,
-  Link2,
   LocateFixed,
+  Link2,
   Monitor,
   Moon,
   Sun,
@@ -152,11 +152,11 @@ export function Reference({
     );
   }
   const ref = items.find((m) => m.id === baseline);
-  const top = t("各榜组内最高分", "Highest per board");
-  const low = t("各榜组内最低分", "Lowest per board");
+  const top = t("所选最高分", "Group high");
+  const low = t("所选最低分", "Group low");
   return (
     <label className="reference">
-      <span>{t("柱高参照", "Bar reference")}</span>
+      <span>{t("柱高基准", "Bar reference")}</span>
       <span className="current-ref">
         {ref && (
           <span
@@ -169,7 +169,7 @@ export function Reference({
         </b>
         <ChevronDown />
         <select
-          aria-label={t("柱高参照", "Bar reference")}
+          aria-label={t("柱高基准", "Bar reference")}
           value={baseline}
           onChange={(e) => onBaseline(e.target.value)}
         >
@@ -252,16 +252,17 @@ export function SelectionBar({
           {single ? t("定位", "Locate") : t("看柱图", "Charts")}
         </button>
       )}
-      <button
-        type="button"
-        className="plain"
-        onClick={share}
-        aria-label={t("分享所选", "Share selected")}
-        title={t("分享所选", "Share selected")}
-      >
-        <Link2 />
-        <span>{t("分享", "Share")}</span>
-      </button>
+      {away && (
+        <button
+          type="button"
+          className="plain"
+          onClick={share}
+          title={t("分享所选", "Share selected")}
+          aria-label={t("复制所选链接", "Copy selection link")}
+        >
+          <Link2 />
+        </button>
+      )}
       <button
         type="button"
         className="plain extra"

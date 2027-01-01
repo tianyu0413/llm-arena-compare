@@ -50,10 +50,7 @@ export function EmptyWatchlist({ add, ...props }: Props & { add: () => void }) {
     <section className="empty new-list">
       <h2>{t("还没有自选模型", "Your watchlist is empty")}</h2>
       <p>
-        {t(
-          "添加常用模型，就能看见同榜分差。",
-          "Add your go-to models to see the gaps on each board.",
-        )}
+        {t("自选会保存在这个浏览器里。", "Your list is saved in this browser.")}
       </p>
       <button
         className="primary"
@@ -90,7 +87,7 @@ export function SamplePicker({
     <Modal t={t} title={t("示例组合", "Sample watchlists")} close={close}>
       <p className="hint">
         {t(
-          "选择一组切换示例和榜单。添加或移除模型后，这份列表就成为你的个人自选。",
+          "选一组试试。增删模型后，这组就会存为你的自选。",
           "Pick a sample to change the models and boards. Adding or removing a model makes this list your own.",
         )}
       </p>

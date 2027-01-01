@@ -479,7 +479,7 @@ try {
   await verifyHighlights({ browser, base, raw, save });
   console.log("Pointer, keyboard and selection highlights passed");
   await verifyLocate({ browser, base, raw, save });
-  console.log("On-demand location in independently ordered charts passed");
+  console.log("On-demand location across aligned charts passed");
   await verifyChartRotation({ browser, base, raw, save });
   console.log("Chart rotation and middle-page anchors passed");
   await verifySticky({ browser, base, raw, save });

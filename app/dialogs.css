@@ -9,7 +9,7 @@ dialog {
   width: min(510px, 94vw);
   max-width: 96vw;
   max-height: 90dvh;
-  border-radius: 14px;
+  border-radius: 9px;
   background: var(--paper);
   color: var(--ink);
   overflow: auto;
@@ -20,7 +20,6 @@ dialog {
 }
 dialog::backdrop {
   background: #0c201f70;
-  backdrop-filter: blur(2px);
 }
 dialog > section {
   padding: 0 23px 22px;
@@ -103,13 +102,23 @@ dialog p {
 .small-dialog p {
   margin: 6px 10px;
 }
+.board-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--sub);
+  padding: 6px 30px 7px 4px;
+  border-bottom: 1px solid var(--line);
+}
 .board-options {
-  margin: 12px -8px -8px;
+  margin: 0 -8px -8px;
   display: grid;
   gap: 3px;
 }
 .board-options .option {
   font-size: 14px;
+  border-bottom: 1px solid var(--row);
+  border-radius: 0;
   padding: 11px 12px;
 }
 .board-options small {
@@ -315,7 +324,7 @@ dialog textarea {
   width: 100%;
   padding: 10px 6px;
   min-height: 61px;
-  border-radius: 6px;
+  border-bottom: 1px solid var(--row);
 }
 .result .identity {
   line-height: 1.45;
@@ -385,7 +394,7 @@ dialog textarea {
 @media (max-width: 620px) {
   dialog {
     max-height: 93dvh;
-    border-radius: 11px;
+    border-radius: 8px;
   }
   dialog > section {
     padding: 0 16px 16px;
@@ -471,9 +480,6 @@ dialog textarea {
   .board-options .option {
     padding: 10px 8px;
     gap: 6px;
-  }
-  .board-dialog p.hint {
-    font-size: 12px;
   }
 }
 @media (max-width: 365px) {

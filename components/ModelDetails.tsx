@@ -131,14 +131,9 @@ export function ModelDetails({ showColumns, actions, ...table }: Props) {
             <span>{cols}</span>
           </button>
         )}
-        {view === "changes" && (
+        {view === "changes" && !focus && (
           <span className="hint scope">
-            {focus
-              ? t(
-                  "已选 " + selected.length + " 项",
-                  selected.length + " selected",
-                )
-              : t("全部 " + items.length + " 项", "All " + items.length)}
+            {t("全部 " + items.length + " 项", "All " + items.length)}
           </span>
         )}
       </div>

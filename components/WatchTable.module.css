@@ -1,11 +1,7 @@
 .sheet {
   container: metrics / inline-size;
   background: var(--paper);
-  border-radius: 0 0 14px 14px;
-  box-shadow:
-    0 1px 0 0 var(--line),
-    1px 0 0 0 var(--line),
-    -1px 0 0 0 var(--line);
+  border-bottom: 1px solid var(--line);
   overflow-anchor: none;
 }
 .scroller {
@@ -47,12 +43,6 @@
 }
 .sheet tbody tr:last-child > * {
   border-bottom: 0;
-}
-.sheet tbody tr:last-child > :first-child {
-  border-bottom-left-radius: 14px;
-}
-.sheet tbody tr:last-child > :last-child {
-  border-bottom-right-radius: 14px;
 }
 .sheet th {
   font-weight: 500;
@@ -238,11 +228,6 @@
 [data-leading="true"] .gap {
   color: var(--accent);
   font-weight: 630;
-}
-[data-leading="true"] .score {
-  background: var(--tint);
-  box-shadow: 0 0 0 4px var(--tint);
-  border-radius: 3px;
 }
 @container metrics (max-width: 1110px) {
   .gap {

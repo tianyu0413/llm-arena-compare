@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
-// A single check keeps the full comparison. Locate it on both (independently
-// ordered) pages without re-sorting, changing reference or toggling charts.
+// A single check keeps the full comparison. Locate it across aligned
+// boards without re-sorting, changing reference or toggling charts.
 export async function verifyLocate({ browser, base, raw, save }) {
   const coding = new Set(raw.boards.coding.rows.map(([i]) => i));
   const group = raw.boards.text.rows
@@ -96,8 +96,7 @@ export async function verifyLocate({ browser, base, raw, save }) {
     assert.ok(await checkbox.isChecked());
     await save(page, "locate-result-390");
 
-    // Browsing away is allowed. Only an explicit second jump can move
-    // the first plot back, and it must not change the already visible one.
+    // Moving either board moves both. A second jump restores both.
     const plots = page.locator("[data-plot-window]");
     const other = () => plots.last().evaluate((v) => v.scrollLeft);
     const previous = await other();
@@ -106,7 +105,7 @@ export async function verifyLocate({ browser, base, raw, save }) {
       .evaluate((el) => el.scrollTo({ left: 0, behavior: "instant" }));
     await locate.waitFor();
     await settle();
-    assert.equal((await visible())[0].x, false);
+    assert.ok((await visible()).every((c) => !c.x));
     await locate.focus();
     await page.keyboard.press("Enter");
     await settle();

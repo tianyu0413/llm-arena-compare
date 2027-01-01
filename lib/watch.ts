@@ -30,7 +30,7 @@ const dimensions: Record<
     "Text",
     "综合文本",
     "General text",
-    "各类文本对话的整体偏好，控制回答风格。",
+    "各种文字对话，已校正回答风格的影响。",
     "All text conversations, adjusted for style.",
   ],
   coding: [
@@ -38,7 +38,7 @@ const dimensions: Record<
     "Coding",
     "编程问答",
     "Coding",
-    "编程相关对话的回答偏好，不代表代码通过率。",
+    "编程问题中用户更喜欢的回答，不能推算代码通过率。",
     "Preferences on coding prompts, independent of pass rates.",
   ],
   agent: [
@@ -54,7 +54,7 @@ const dimensions: Record<
     "Chinese",
     "中文对话",
     "Chinese",
-    "中文提示下的回答偏好，题型不限。",
+    "用中文提问，涵盖各类话题。",
     "Conversations prompted in Chinese, across topics.",
   ],
   math: [
@@ -70,7 +70,7 @@ const dimensions: Record<
     "Hard",
     "困难提示",
     "Hard prompts",
-    "高难度提示下的回答偏好，涉及的能力不限于推理。",
+    "用户提出的难题，除了推理还涉及其他能力。",
     "Challenging prompts covering more than reasoning.",
   ],
   vision: [
@@ -78,7 +78,7 @@ const dimensions: Record<
     "Vision",
     "视觉理解",
     "Vision",
-    "带图像输入的问答偏好，控制回答风格。",
+    "带图提问，已校正回答风格的影响。",
     "Prompts with images, adjusted for style.",
   ],
   code: [
@@ -86,7 +86,7 @@ const dimensions: Record<
     "WebDev",
     "WebDev 网页开发",
     "WebDev",
-    "网页开发任务中，用户对生成网页的偏好。",
+    "用户更喜欢哪一个生成的网页。",
     "Preferences between generated web experiences.",
   ],
 };
