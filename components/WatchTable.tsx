@@ -30,7 +30,7 @@ import {
   type Pair,
 } from "@/lib/watch";
 import { kinds } from "@/lib/arena";
-import { displayScore } from "@/lib/comparison";
+import { difference, displayScore } from "@/lib/comparison";
 import { Identity } from "./Identity";
 import { Pricing, price, ProviderNote, RateLink } from "./Pricing";
 import { anchorSelection, positionList, revealDetails } from "./listPosition";
@@ -205,6 +205,7 @@ type DetailProps = Pick<
   m: Item;
   comparable: boolean;
   narrow: Set<Column>;
+  gaps: Set<Column>;
 };
 function Details({
   boards,
@@ -216,6 +217,7 @@ function Details({
   onBaseline,
   comparable,
   narrow,
+  gaps,
   prices,
 }: DetailProps) {
   const names = labels(t, pair);
@@ -274,7 +276,9 @@ function Details({
               data-compact={
                 c !== "context" &&
                 visible.includes(c) &&
-                (narrow.has(c) || narrow.has(pairColumn[c] ?? c))
+                (narrow.has(c) ||
+                  (narrow.has(pairColumn[c] ?? c) &&
+                    !gaps.has(pairColumn[c] ?? c)))
               }
             >
               <dt>
@@ -346,6 +350,14 @@ export function WatchTable({
     );
     return scores.length < 2 ? null : Math.max(...scores);
   });
+  // These distances always describe the comparison group. Changing a plot's
+  // reference never moves the goalpost in the watchlist.
+  const gaps = new Set<Column>();
+  if (best[0] !== null) gaps.add("ts");
+  if (best[1] !== null) gaps.add("ws");
+  const distanceLabel = focused
+    ? t("距组内最高", "To group top")
+    : t("距最高", "To top");
   const SortArrow = direction === 1 ? ArrowUp : ArrowDown;
   return (
     <div
@@ -439,6 +451,11 @@ export function WatchTable({
                   <>
                     <span className={styles.full}>{names[c]}</span>
                     <span className={styles.short}>{label}</span>
+                    {gaps.has(c) && (
+                      <span className={styles.gapHeading}>
+                        {t("距最高", "To top")}
+                      </span>
+                    )}
                   </>
                 );
                 return (
@@ -446,6 +463,7 @@ export function WatchTable({
                     scope="col"
                     key={c}
                     data-narrow={narrow.has(c)}
+                    data-gap-column={gaps.has(c)}
                     data-column={c}
                     aria-sort={
                       active
@@ -547,6 +565,11 @@ export function WatchTable({
                         (status || !focused) &&
                         displayScore(primary.score) === best[slot]
                       );
+                      const top = slot === null ? null : best[slot];
+                      const gap =
+                        primary && top !== null && (status || !focused)
+                          ? difference(primary.score, top)
+                          : undefined;
                       const second = pairColumn[c];
                       const tiered =
                         (c === "priceInput" || c === "priceOutput") &&
@@ -585,7 +608,28 @@ export function WatchTable({
                           ) : (
                             metric
                           )}
+                          {gaps.has(c) && (
+                            <span
+                              className={styles.gap}
+                              data-gap={gap}
+                              title={gap && distanceLabel}
+                            >
+                              {leading
+                                ? focused
+                                  ? t("组内最高", "Group top")
+                                  : t("最高", "Top")
+                                : gap && (
+                                    <>
+                                      <span className="sr-only">
+                                        {distanceLabel}{" "}
+                                      </span>
+                                      {gap}
+                                    </>
+                                  )}
+                            </span>
+                          )}
                           {second &&
+                            !gaps.has(c) &&
                             visible.includes(second) &&
                             value(m, second, pair) != null && (
                               <span className={styles.secondary}>
@@ -621,7 +665,14 @@ export function WatchTable({
                       >
                         <Details
                           {...shared}
-                          {...{ visible, baseline, onBaseline, narrow, prices }}
+                          {...{
+                            visible,
+                            baseline,
+                            onBaseline,
+                            narrow,
+                            gaps,
+                            prices,
+                          }}
                           comparable={canCompare}
                         />
                       </td>

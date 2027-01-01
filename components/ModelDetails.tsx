@@ -51,7 +51,7 @@ export function ModelDetails({ showColumns, actions, ...table }: Props) {
     if (!header) return;
     const observer = new ResizeObserver(([entry]) => {
       // Match the table container, including tablet rotation and zoom.
-      const narrow = entry.contentRect.width <= 820;
+      const narrow = entry.borderBoxSize[0].inlineSize <= 820;
       if (!narrow) {
         if (prices.current === document.activeElement) first.current?.focus();
         choose((current) => (current === "prices" ? "details" : current));

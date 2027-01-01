@@ -12,6 +12,10 @@ Follow a small set of AI models across seven Arena boards. The home page shows t
 - **All boards** shows leaders and gaps across seven rows, plus input price, output price and context. Two models appear side by side. With three or more, switch between **Leaders** and **Table**. Prices marked with an asterisk have conditions for long prompts or UTC time windows. Open the conditions from the bottom of the comparison. Check input and output separately.
 - Open **Rank changes** to distinguish changes in the whole leaderboard from pairs that switched order in your list. Subtract the current rank from the rank on the comparison date. A positive change means an improvement. A dash indicates missing information. **Data & methods** shows the comparison date, normally the previous release. An asterisk marks a local snapshot that may span more than one release.
 
+## Read gaps at a glance
+
+The chart header pairs the leading model with its margin over second place. **To top** in the table compares each displayed score to the highest score in the same group on that board. A value of −10.8 means 10.8 points behind. Select two or more models to limit gaps to those rows. On mobile, expand a model for rank and movement. Models tied to one decimal place can have different official ranks.
+
 ## Keep a list, compare a subset
 
 Adding, pinning and moving models updates the saved watchlist. Sort by a column, reverse the direction and then return to manual order. Configure visible metrics and optional votes. On phones, sorting in **Prices** is temporary. The original order returns in **Details**.

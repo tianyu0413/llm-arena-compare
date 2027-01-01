@@ -1,4 +1,7 @@
 .sheet {
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line);
+  border-radius: 0 0 14px 14px;
   --shift-bg: color-mix(in srgb, var(--tint) 68%, var(--bg));
 }
 .sheet table {
@@ -18,7 +21,7 @@
   line-height: 1.45;
   flex-wrap: wrap;
   color: var(--sub);
-  margin: 3px 0 10px;
+  padding: 3px 12px 10px;
 }
 .sheet td,
 .sheet th {

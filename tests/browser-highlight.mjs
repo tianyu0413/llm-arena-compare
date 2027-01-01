@@ -99,6 +99,43 @@ export async function verifyHighlights({ browser, base, raw, save }) {
       .evaluateAll((plots) =>
         plots.map((el) => el.getBoundingClientRect().y + window.scrollY),
       );
+  async function verifyGaps(ids) {
+    for (const [board, column] of [
+      ["text", "ts"],
+      ["coding", "ws"],
+    ]) {
+      const scores = new Map(
+        raw.boards[board].rows.map(([i, , v]) => [
+          raw.catalog[i].id,
+          Math.round(v * 10),
+        ]),
+      );
+      const highest = Math.max(...ids.map((id) => scores.get(id)));
+      const cells = await page
+        .locator('tr[data-id] td[data-column="' + column + '"]')
+        .evaluateAll((nodes) =>
+          nodes.map((node) => ({
+            id: node.closest("tr").dataset.id,
+            gap: node.querySelector("[data-gap]")?.dataset.gap,
+            text: node.innerText,
+          })),
+        );
+      assert.equal(cells.length, group.length);
+      for (const { id, gap, text } of cells) {
+        const d = highest - scores.get(id);
+        assert.equal(
+          gap,
+          !ids.includes(id) ? undefined : d ? "−" + (d / 10).toFixed(1) : "0",
+        );
+        if (gap && d) assert.ok(text.includes(gap));
+        if (!gap)
+          assert.ok(
+            !text.includes("#"),
+            "A rank appeared under the gap heading",
+          );
+      }
+    }
+  }
   let initialPositions;
   async function inspect(id) {
     await page.waitForFunction(
@@ -155,6 +192,7 @@ export async function verifyHighlights({ browser, base, raw, save }) {
     await bars.first().waitFor();
     await page.evaluate(() => document.fonts.ready);
     const colors = () => fillsIn(page);
+    await verifyGaps(group);
     initialPositions = await positions();
     const original = await colors();
     assert.equal(original.length, 12);
@@ -206,6 +244,17 @@ export async function verifyHighlights({ browser, base, raw, save }) {
     await page.setViewportSize({ width: 320, height: 568 });
     const date = page.locator('figure[data-board="text"] time');
     assert.ok((await date.ariaSnapshot()).includes(raw.boards.text.date));
+    await page.emulateMedia({ forcedColors: "none" });
+    await row(group[1]).getByRole("checkbox").check();
+    await verifyGaps(group.slice(0, 2));
+    await page.locator(".reference select").selectOption(group[1]);
+    await verifyGaps(group.slice(0, 2));
+    await save(page, "group-gaps");
+    await page.setViewportSize({ width: 880, height: 760 });
+    await page
+      .getByRole("button", { name: "价格", exact: true })
+      .waitFor({ state: "hidden" });
+    assert.ok(await page.locator(".details-heading .unit").isVisible());
     assert.deepEqual(errors, []);
   } finally {
     await page.close();
