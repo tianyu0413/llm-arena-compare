@@ -1,6 +1,6 @@
 # 验收与回归 · Validation
 
-[中文说明](README.zh-CN.md) · [English README](../README.md) · [数据口径](data.md)
+[项目首页](../README.md) · [中文指南](README.zh-CN.md) · [English README](README.en.md) · [数据口径](data.md)
 
 ## 从干净的工作区复现
 

@@ -1,48 +1,71 @@
-# LLM Arena Compare
+<div align="center">
+  <a href="https://llm-arena-compare.vercel.app/"><img src="public/favicon.svg" width="56" height="56" alt="打开 LLM Arena Compare" /></a>
+  <h1>LLM Arena Compare</h1>
+  <p><strong>像看自选股一样，关注常用的 AI 模型。</strong></p>
+  <p>一眼看清谁领先、差几分、排名怎么变。</p>
+  <h3><a href="https://llm-arena-compare.vercel.app/">立即在线体验 ↗</a></h3>
+  <p>免登录 · <a href="docs/README.zh-CN.md">使用指南</a> · <a href="docs/README.en.md">English</a></p>
+</div>
 
-[简体中文](docs/README.zh-CN.md) · [Data and methodology](docs/data.md#english-summary) · [Checks](docs/validation.md)
+<a href="https://llm-arena-compare.vercel.app/">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/mobile-dark.png" />
+    <source media="(max-width: 600px)" srcset="docs/images/mobile-light.png" />
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/watchlist-dark.png" />
+    <img src="docs/images/watchlist-light.png" width="100%" alt="我的自选：六款模型的综合文本与编程问答分差、全榜排名和参考价格。点击打开在线版。" />
+  </picture>
+</a>
 
-Follow a small set of AI models across eight Arena boards. The home page shows two score-gap charts and your watchlist. The app runs on Next.js, React, TypeScript and Tailwind. It starts in Simplified Chinese and also supports English, light, dark and system appearance.
+## 从自己的模型开始
 
-## Read a comparison
+1. **加入自选**　按 <kbd>/</kbd> 搜索模型、厂商或别名，核对版本和推理档位后添加。置顶、排序和显示列自动保存在当前浏览器。
+2. **并排看两项能力**　点图表标题换榜。同一模型在两张图中颜色一致，点柱子就能把它设为参照。表格里的「距最高」始终显示与组内最高分的差距。
+3. **只比其中几款**　勾选两款以上模型，图表随之更新。清除勾选后回到完整自选。可分享当前组合、导出 CSV 或复制 Markdown。
 
-- Start with the sample group, switch examples or clear it. Add models by name, provider, alias or exact OpenRouter route. Press `/`, `Ctrl+K` or `⌘K` to search. For a unique full name or route, press Enter to add it directly. Other searches first focus a candidate, even if there is only one result. Use the arrow keys to inspect the version and effort, then press Enter to add the model. The list stays empty after you clear it.
-- New lists start with **General text** and **Coding**. Select either heading to see coverage and change boards. The other choices are Agent capability, Math, Chinese, Hard prompts, Vision and WebDev. Try **Agent capability · Coding** in the sample lists to compare four configurations on both boards. Coding measures preferences on programming questions. WebDev compares generated web experiences. Neither is an execution pass rate.
-- Each plot sorts the group by its score on that board. A model keeps its color across views. The bars start at zero **difference**, initially measured from the lowest score on each board. Pick a bar or change **Bar reference** for a different reference. Labels retain the score and official rank. The two scales can differ. Compare gaps within a board. Even the highest displayed score can be a near tie. The headline shows the gap between the two highest displayed scores. Hover, focus or check a single model to see how far it trails the highest score on each board. Changing the bar reference leaves these readouts unchanged.
-- **All boards** shows leaders and gaps across eight rows, plus input price, output price and context. Two models appear side by side. With three or more, switch between **Leaders** and **Table**. Prices marked with an asterisk have conditions for long prompts or UTC time windows. Open the conditions from the bottom of the comparison. Check input and output separately.
-- Open **Rank changes** to distinguish changes in the whole leaderboard from pairs that switched order in your list. Subtract the current rank from the rank on the comparison date. A positive change means an improvement. A dash indicates missing information. **Data & methods** shows the comparison date, normally the previous release. An asterisk marks a local snapshot that may span more than one release.
+## 选个场景，直接看对比
 
-## Read gaps at a glance
+每组四款模型，均有双榜成绩。打开示例不会覆盖你的自选。
 
-The chart header pairs the leading model with its margin over second place. **To top** in the table compares each displayed score to the highest score in the same group on that board. A value of −10.8 means 10.8 points behind. Select two or more models to limit gaps to those rows. On mobile, expand a model for rank and movement. Models tied to one decimal place can have different official ranks.
+| 使用场景 | 打开示例 |
+| --- | --- |
+| 中文写作 | [中文对话 × 综合文本][chinese] |
+| 网页开发 | [编程问答 × WebDev][coding] |
+| 任务执行 | [Agent 能力 × 编程问答][agent] |
+| 复杂解题 | [数学问答 × 困难提示][math] |
+| 看图问答 | [视觉理解 × 综合文本][vision] |
 
-## Keep a list, compare a subset
+> **怎么看分差？** 柱高表示与参照模型的分差。只比较同榜、同一期的分数，微小差距未必代表稳定优势。缺失数据用「—」表示。
 
-Adding, pinning and moving models updates the saved watchlist. Sort by a column, reverse the direction and then return to manual order. Configure visible metrics and optional votes. On phones, sorting in **Prices** is temporary. The original order returns in **Details**.
+编程问答看回答偏好，WebDev 看生成的网页，Agent 看任务能力指数。三者都不能直接换算成任务成功率。
 
-Check a single model to highlight it and open its profile. If its bars are off screen, **Locate** reveals them on each board without moving a chart where the model is already in view. From the second check onward the charts and comparisons use just those picks. The saved watchlist remains intact. Share the selection, export CSV, copy Markdown or remove the checked rows. On narrow screens the extra actions are under **…**. Single-model exports include all eight boards. Multi-model exports cover the two active boards. CSV also keeps the raw scores, confidence intervals, votes or Agent sessions, release dates and source.
+## 数据来源
 
-Preferences and model IDs live in this browser. No account or database is needed. If local storage is blocked the app keeps changes for the current session and displays a warning. Old favorites and `?board=code&models=…` URLs remain supported. The legacy `code` key always means WebDev. An ambiguous old name cannot select an arbitrary release. A missing saved ID can be restored if it returns.
+- **[Arena 官方榜单](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset)** 按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授权。本站筛选榜单、整理型号，计算同榜分差和排名变化。各榜独立发布，具体日期见「数据与方法」。
+- **[OpenRouter](https://openrouter.ai/api/v1/models)** 提供每百万 Token 的美元参考输入价、输出价和上下文上限。版本或档位无法确认时留空。[查看匹配规则与数据口径](docs/data.md)
 
-Shared comparisons open separately. The visitor can choose **Add all** to save models. A link contains IDs, board choices and an optional reference. Long groups use a URL fragment. The recipient sees their available snapshot. Share links only with people who should see the named models.
+## 本地运行
 
-## Run locally
-
-Use Node 24 or Node 22.13+ with npm.
+使用 Node.js 24 或 22.13+，仓库自带数据快照，无需 API 密钥。
 
 ```sh
+git clone https://github.com/tianyu0413/llm-arena-compare.git
+cd llm-arena-compare
 npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). See [validation](docs/validation.md) for production builds, the local Chromium suite, optional screenshots and failure tests.
+打开 [localhost:3000](http://localhost:3000)。
 
-## Update the data
+[更新快照](docs/README.zh-CN.md#更新与来源) · [构建与测试](docs/validation.md) · [参与贡献](CONTRIBUTING.md)
 
-The app serves a checked-in snapshot at `/api/arena`. The compatibility routes `/api/arena/text` and `/api/arena/code` serve General text and WebDev. The browser validates responses and uses the last good local copy if a refresh fails or would move data backwards. On slow connections a returning visitor with a saved list can see the verified copy while the update is in progress. The initial import of old favorites and shared links waits for the response or fallback. Releases older than seven days are flagged. Open tabs recheck age and announced route expirations at a UTC date change and when resumed.
+---
 
-Run `npm run snapshot` manually to refresh from the public sources. Review the diff, run all checks, rebuild and restart the local app. A configured HTTPS proxy on Node 24.5+ can be used with `node --use-env-proxy --use-system-ca scripts/update.mjs`. No credentials or scheduled job are required. The updater checks the dataset revision, publication dates, page positions, row totals, duplicates, valid fields and price catalog completeness before an atomic write.
+[llm-arena-compare.vercel.app](https://llm-arena-compare.vercel.app/)
 
-- [Arena leaderboard dataset](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This project filters published categories, normalizes model identities, calculates within-board gaps and dated rank changes, and attaches separate price data. Agent uses the official overall capability index. Other boards estimate human preferences. The categories overlap and have different samples. The app does not calculate a combined score.
-- [OpenRouter models](https://openrouter.ai/api/v1/models) supply USD per million input and output text tokens and the catalog context limit. The quoted price and the maximum context may come from different providers. An unverified version, effort or route has no quote. Free and batch offers are excluded. [Matching rules and constraints](docs/data.md).
-- Source code is [MIT](LICENSE). Model marks come from [LobeHub Icons](https://github.com/lobehub/lobe-icons) under [MIT](public/brands/LICENSE). [Geist](public/fonts/OFL.txt) is distributed under the SIL Open Font License.
+[MIT 许可](LICENSE) · [模型图标](public/brands/LICENSE) · [Geist 字体](public/fonts/OFL.txt)
+
+[chinese]: https://llm-arena-compare.vercel.app/?models=openai%2Fgpt-5.5%2Canthropic%2Fclaude%2520opus%25204.6%2Cgoogle%2Fgemini%25203.1%2520pro%2520preview%2Czai%2Fglm-5.3-flash&boards=chinese%2Ctext&ref=low
+[coding]: https://llm-arena-compare.vercel.app/?models=anthropic%2Fclaude%2520opus%25204.7%2Cxiaomi%2Fmimo-v2.6-pro%2Czai%2Fglm-5.3-flash%2Cminimax%2Fminimax-m4&boards=coding%2Ccode&ref=low
+[agent]: https://llm-arena-compare.vercel.app/?models=anthropic%2Fclaude%2520fable%25205.2%2520%28max%29%2Copenai%2Fgpt-6.3%2520astra%2520%28max%29%2Cgoogle%2Fgemini%25204%2520neon%2520%28xhigh%29%2Cmoonshot%2Fkimi%2520k3.2%2520flash%2520%28max%29&boards=agent%2Ccoding&ref=low
+[math]: https://llm-arena-compare.vercel.app/?models=openai%2Fgpt-5.5%2Canthropic%2Fclaude%2520opus%25204.8%2Cgoogle%2Fgemini%25203.1%2520pro%2520preview%2Cdeepseek%2Fdeepseek-v4-pro&boards=math%2Chard&ref=low
+[vision]: https://llm-arena-compare.vercel.app/?models=openai%2Fgpt-5.5%2Canthropic%2Fclaude%2520opus%25204.8%2Cgoogle%2Fgemini%25203.1%2520pro%2520preview%2Cmoonshot%2Fkimi%2520k2.6&boards=vision%2Ctext&ref=low
