@@ -1,6 +1,6 @@
 # LLM Arena Compare
 
-在同一页对比常用模型的 Arena 得分、排名变化和 API 价格。自选列表保存在浏览器本地。
+对比常用模型的 Arena 得分、排名变化和 API 价格。自选列表保存在浏览器中。
 
 **[打开在线版](https://llm-arena-compare.vercel.app/ "llm-arena-compare.vercel.app")** · [使用指南](docs/README.zh-CN.md) · [English](docs/README.en.md)
 
