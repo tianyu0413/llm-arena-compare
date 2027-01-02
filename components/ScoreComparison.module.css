@@ -1,33 +1,54 @@
 .comparison {
   container: comparison / inline-size;
-  --plot: 100px;
-  --slot: 112px;
-  --rail: 222px;
-  --pad: 36px;
+  --plot: 84px;
+  --slot: 98px;
+  --pad: 31px;
   --surface: var(--paper);
-  --guide: color-mix(in srgb, var(--line) 62%, transparent);
-  border-top: 2px solid var(--ink);
-  border-bottom: 1px solid var(--line);
+  --guide: var(--row);
 }
 .grid {
   --count: 6;
+  --rail: 144px;
+  --out: 184px;
+  --cap: calc(var(--items) * 190px);
+  --inset: 17px;
+  --gutter: 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding-bottom: 5px;
   background: var(--surface);
 }
+.grid[data-long="true"] {
+  --slot: 112px;
+}
+/* Keep the controls near the data, even when only two columns are in view. */
 .legend,
 .chart {
   margin: 0;
+  padding-inline: max(
+    var(--inset),
+    (100% - var(--rail) - var(--cap) - var(--out)) / 2
+  );
   display: grid;
-  grid-template-columns: var(--rail) minmax(0, 1fr);
+  grid-template-columns: var(--rail) minmax(0, 1fr) var(--out);
 }
 .legend {
-  background: var(--wash);
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  background: color-mix(in srgb, var(--wash) 68%, var(--paper));
+  border-bottom: 1px solid var(--row);
 }
-.chart {
-  border-top: 1px solid var(--line);
+.chart + .chart {
+  border-top: 1px solid var(--row);
 }
 .settings,
 .chart figcaption {
-  padding: 12px;
+  display: contents;
+}
+.heading,
+.settings :global(.reference) {
+  grid-area: 1 / 1;
   min-width: 0;
   display: flex;
   align-items: flex-start;
@@ -35,9 +56,28 @@
   justify-content: center;
   gap: 4px;
 }
+.heading {
+  padding-right: 40px;
+}
+.key,
+.pager,
+.readout {
+  grid-area: 1 / 3;
+  align-self: center;
+  min-width: 0;
+  margin-left: var(--gutter);
+  padding-left: var(--gutter);
+}
+.key {
+  font-size: 12px;
+  color: var(--sub);
+}
+.frame,
+.legend > .track {
+  grid-area: 1 / 2;
+}
 .settings :global(.reference) {
-  flex-direction: column;
-  align-items: flex-start;
+  padding-block: 7px;
   font-size: 12px;
   gap: 1px;
   max-width: 100%;
@@ -50,9 +90,13 @@
   color: var(--accent);
 }
 .settings :global(.current-ref) b {
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
+  min-width: 0;
+  text-wrap: balance;
+}
+.settings :global(.current-ref):has(:global(.dot)) {
+  gap: 5px;
+  font-size: 13px;
+  padding-right: 5px;
 }
 .pager {
   display: flex;
@@ -90,7 +134,6 @@
 .absent {
   scroll-snap-align: start;
   min-width: 0;
-  border-left: 1px solid var(--guide);
   text-align: center;
   display: flex;
   justify-content: center;
@@ -98,33 +141,39 @@
   position: relative;
 }
 .name {
-  padding: 14px 6px;
-  min-height: 78px;
+  padding: 13px 3px 11px;
+  align-items: flex-start;
+  min-height: 74px;
 }
 .name :global(.identity) {
   flex-direction: column;
   text-align: center;
-  gap: 6px;
+  gap: 5px;
   max-width: 100%;
 }
 .name :global(.identity) b {
   display: block;
   text-wrap: balance;
   line-height: 1.25;
-  font-size: 13.5px;
+  font-size: 12.5px;
   max-width: min(24ch, 100%);
 }
 .name :global(.logo) {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
 .title {
   gap: 5px;
   color: var(--ink);
-  font-size: 19px;
+  font-size: 17px;
   letter-spacing: -0.035em;
   font-weight: 660;
+  text-align: left;
   line-height: 1.3;
+}
+.title:lang(en) {
+  font-size: 15px;
+  gap: 3px;
 }
 .title svg {
   width: 16px;
@@ -139,20 +188,24 @@
   color: var(--sub);
 }
 .readout {
+  padding-block: 4px;
+  box-shadow: inset 1px 0 var(--line);
   font-size: 12px;
   color: var(--sub);
   line-height: 1.45;
   max-width: 100%;
-  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 .readout b {
   display: block;
   color: var(--ink);
-  font-size: 14px;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 13.5px;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  line-height: 1.34;
   font-weight: 620;
 }
 .locate {
@@ -178,13 +231,16 @@
   width: 8px;
   height: 8px;
   margin-right: 5px;
-  border-radius: 2px;
-  vertical-align: middle;
+  border-radius: 50%;
+  vertical-align: 1px;
 }
 .readout strong {
+  color: var(--ink);
+  font-weight: 650;
+  font-size: 18px;
+}
+.readout[data-ahead="true"] strong {
   color: var(--accent);
-  font-weight: 660;
-  font-size: 17px;
 }
 .frame {
   position: relative;
@@ -195,7 +251,7 @@
 .scale {
   pointer-events: none;
   position: absolute;
-  top: calc(50% - var(--plot) / 2 + var(--pad) / 2 - 6px);
+  top: calc(50% - var(--plot) / 2 + var(--pad) / 2 - 7.5px);
   height: var(--plot);
   right: 100%;
   font-size: 10.5px;
@@ -206,23 +262,28 @@
   right: 8px;
   transform: translateY(50%);
 }
-.chart figcaption {
-  padding-right: 42px;
-  align-self: center;
-}
 .column,
 .absent {
-  padding: var(--pad) 0 12px;
+  padding: var(--pad) 0 15px;
   box-sizing: border-box;
   outline-offset: -2px;
 }
 .absent {
   font-size: 12px;
   color: var(--sub);
-  align-items: center;
+}
+.absent .plot {
+  display: grid;
+  place-items: center;
+}
+.absent .plot > span:first-child {
+  z-index: 1;
+  background: var(--surface);
+  padding-inline: 5px;
 }
 .grid [data-active="true"] {
-  background: var(--chart-hover);
+  --surface: var(--chart-hover);
+  background: var(--surface);
 }
 .plot {
   width: 100%;
@@ -230,7 +291,7 @@
   position: relative;
   height: var(--plot);
   background: linear-gradient(to bottom, var(--guide) 1px, transparent 1px) 0
-    0 / 100% 25%;
+    0 / 100% 50%;
   box-shadow: inset 0 -1px var(--guide);
 }
 .origin {
@@ -242,7 +303,7 @@
 .bar {
   position: absolute;
   z-index: 1;
-  width: clamp(12px, 39%, 78px);
+  width: min(46%, 54px);
   left: 50%;
   transform: translateX(-50%);
   border-radius: 2px 2px 0 0;
@@ -265,7 +326,7 @@
   white-space: nowrap;
   letter-spacing: -0.02em;
   color: var(--ink);
-  font-size: 16px;
+  font-size: 15px;
   background: var(--surface);
   padding-inline: 2px;
 }
@@ -281,13 +342,10 @@
   position: absolute;
   right: 100%;
   top: 6px;
-  margin-right: 1px;
-  width: 5px;
+  margin-right: 2px;
+  width: 6px;
   height: 6px;
-  border-radius: 1px;
-}
-[data-active="true"] .label {
-  background: var(--chart-hover);
+  border-radius: 50%;
 }
 .chart[data-relative="true"] .label {
   flex-direction: column;
@@ -305,6 +363,7 @@
   top: calc(100% + 3px);
   bottom: auto;
 }
+.scale span:nth-child(even):not([data-origin="true"]),
 .chart[data-even="true"] .scale span:not([data-origin="true"]) {
   display: none;
 }
@@ -313,6 +372,7 @@
   box-shadow: none;
 }
 .empty {
+  grid-column: 2 / -1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -327,23 +387,15 @@
 .empty button {
   color: var(--accent);
 }
-@container comparison (max-width: 1050px) {
+@container comparison (max-width: 955px) {
   .grid {
-    --rail: 186px;
-    --slot: 94px;
-  }
-  .name :global(.identity) b {
-    font-size: 12.5px;
-  }
-  .chart figcaption {
-    padding-left: 9px;
-    padding-right: 36px;
-  }
-  .settings {
-    padding-left: 9px;
+    --out: 162px;
+    --slot: 93px;
+    --gutter: 8px;
+    --inset: 12px;
   }
   .title {
-    font-size: 17px;
+    font-size: 16px;
   }
   .readout b {
     font-size: 13px;
@@ -358,6 +410,29 @@
     --slot: 87px;
     --plot: 84px;
     --pad: 32px;
+    border: 0;
+    padding: 0;
+    border-block: 1px solid var(--line);
+    border-radius: 0;
+  }
+  .key {
+    display: none;
+  }
+  .pager {
+    flex: none;
+    margin: 0;
+    padding: 0;
+  }
+  .heading {
+    padding: 0;
+    gap: 0;
+  }
+  .locate {
+    text-align: right;
+    margin-left: auto;
+  }
+  .chart + .chart {
+    border-top: 1px solid var(--line);
   }
   .grid[data-long="true"] {
     --slot: 106px;
@@ -365,8 +440,15 @@
   .legend,
   .chart {
     display: block;
+    padding: 0;
+  }
+  .frame,
+  .legend > .track {
+    max-width: var(--cap);
+    margin-inline: auto;
   }
   .settings {
+    display: flex;
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
@@ -376,6 +458,7 @@
     border-bottom: 1px solid var(--line);
   }
   .settings :global(.reference) {
+    padding: 0;
     min-width: 0;
     flex-direction: row;
     align-items: center;
@@ -383,11 +466,15 @@
     flex-basis: auto;
     order: 0;
   }
-  .settings :global(.current-ref) {
+  .settings :global(.current-ref),
+  .settings :global(.current-ref):has(:global(.dot)) {
     font-size: 12px;
     min-height: 30px;
     gap: 3px;
     min-width: 0;
+  }
+  .settings :global(.current-ref) b {
+    text-wrap: pretty;
   }
   .name {
     padding: 10px 4px;
@@ -412,14 +499,16 @@
   }
   .title {
     min-height: 30px;
-    font-size: 16px;
+    font-size: 15px;
   }
   .chart time {
-    grid-row: 2;
     font-size: 11px;
   }
   .readout {
-    grid-area: 1 / 2 / 3 / 3;
+    grid-area: 1 / 2;
+    gap: 0;
+    padding: 0;
+    box-shadow: none;
     justify-self: stretch;
     min-width: 0;
     text-align: right;
@@ -427,20 +516,11 @@
     line-height: 1.3;
     font-size: 11px;
   }
-  .locate {
-    margin-left: auto;
-  }
   .readout strong {
     font-size: 14px;
   }
-  .chart figcaption small {
-    grid-column: 1/-1;
-  }
   .scale {
     display: none;
-  }
-  .columns > :first-child {
-    border-left: 0;
   }
   .frame {
     margin-top: 3px;
@@ -462,6 +542,11 @@
     --slot: 76px;
     --plot: 72px;
     --pad: 37px;
+  }
+  .grid[data-long="true"] .settings :global(.reference):has(:global(.dot)) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
   }
   .grid[data-long="true"] {
     --slot: 94px;

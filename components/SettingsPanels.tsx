@@ -280,14 +280,14 @@ export function SourcePanel({ boards, t, close }: Common & { boards: Boards }) {
       </div>
       <p>
         {t(
-          "名次来自 Arena 全榜。↑2 表示比对照日上升两名，— 表示缺少数据。只有厂商、版本和推理档位都对得上，才会把两张榜里的模型放在同一列。",
+          "排名取自 Arena 全榜。↑2 表示比对照日上升两名，— 表示缺少数据。跨榜匹配要求厂商、型号和推理档位一致。",
           "Ranks come from Arena. ↑2 means two places higher than on the comparison date. A dash means unavailable. Matching requires the same provider, version and effort. Ambiguous entries stay separate.",
         )}
       </p>
       <p>
         {t(
-          "分数保留一位小数。柱高默认从这组模型在各榜的最低分算起。点一根柱子，就能看到其他模型比它高几分、低几分。",
-          "Scores are rounded to one decimal. Bar heights show gaps from the lowest score in the group on each board by default. Select a bar to see differences from that model.",
+          "分数保留一位小数。柱高默认表示与组内最低分的差距。点击柱子可更换基准，表格中的分差仍按组内最高分计算。",
+          "Scores are rounded to one decimal. Bars show gaps from the lowest score in each group by default. Selecting a bar changes the chart reference. The table always uses the highest score.",
         )}
       </p>
       {kinds.some((k) => boards[k].historySource === "snapshot") && (

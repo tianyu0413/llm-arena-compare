@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { verifyOverview } from "./browser-overview.mjs";
 import { verifyCharts } from "./browser-charts.mjs";
+import { verifyComparisonLayout } from "./browser-layout.mjs";
 import { verifyMovements } from "./browser-movements.mjs";
 
 const base = process.env.BASE_URL || "http://127.0.0.1:3000";
@@ -469,6 +470,7 @@ try {
   assert.deepEqual(errors, []);
   await context.close();
   await verifyCharts({ browser, base, raw, folder });
+  await verifyComparisonLayout({ browser, base, raw });
   console.log("Browser checks passed", raw.revision);
 } finally {
   await browser.close();

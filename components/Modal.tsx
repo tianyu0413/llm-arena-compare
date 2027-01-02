@@ -9,6 +9,7 @@ export function Modal({
   t,
   back,
   wide = false,
+  width,
   className = "",
 }: {
   title: string;
@@ -17,6 +18,7 @@ export function Modal({
   t: Lang;
   back?: () => void;
   wide?: boolean;
+  width?: number;
   className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -45,6 +47,7 @@ export function Modal({
     <dialog
       ref={ref}
       className={(wide ? "wide " : "") + className}
+      style={{ width }}
       aria-labelledby={id}
       onCancel={(e) => {
         e.preventDefault();

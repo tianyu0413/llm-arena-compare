@@ -464,8 +464,16 @@ function Summary({ row, ...group }: Group & { row: OverviewRow }) {
   );
 }
 
+// Room for the sticky measure column and the dialog padding, then size
+// the table to the models it contains. Respect the same cap on resize.
+function matrixWidth(count: number, long: boolean) {
+  return Math.min(984, Math.max(536, 216 + count * (long ? 144 : 120)));
+}
+
 function preferSummary(count: number, long: boolean, viewport: number) {
-  const width = Math.min(1100, viewport * 0.96) - (viewport <= 700 ? 28 : 46);
+  const width =
+    Math.min(matrixWidth(count, long), viewport * 0.96) -
+    (viewport <= 700 ? 28 : 46);
   const need = count === 3 && !long ? 304 : 118 + count * (long ? 135 : 116);
   return count > 2 && width < need;
 }
@@ -534,11 +542,8 @@ export function Overview({
             count +
             t(" 个模型", " models")
       }
-      className={
-        styles.panel +
-        " " +
-        (pricing || summary || count < 4 ? styles.slim : "")
-      }
+      className={styles.panel}
+      width={pricing || summary ? 660 : matrixWidth(count, long)}
     >
       {pricing ? (
         <>
@@ -566,11 +571,11 @@ export function Overview({
           <p>
             {summary
               ? t(
-                  "点开一行，看其他模型差多少。",
+                  "展开榜单查看各模型的分差。",
                   "Top scores, lowest base prices and gaps to second place.",
                 )
               : t(
-                  "分差按组内最高分算，价差按最低价算。",
+                  "分差相对组内最高分，价差相对最低价。",
                   "Gaps to each row’s top score or lowest base price.",
                 )}
           </p>

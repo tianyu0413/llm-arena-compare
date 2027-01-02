@@ -664,7 +664,7 @@ function Workspace({
           {ids.length > 1 && (
             <span>
               {t(
-                "只在同一张榜内比较分数。分差很小时，名次可能随样本变化。",
+                "分数仅限同榜比较。小幅差异可能来自抽样误差。",
                 "Compare scores within a board. Small gaps can shift with new samples.",
               )}
             </span>

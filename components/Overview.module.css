@@ -1,9 +1,5 @@
 .panel {
-  width: min(1100px, 96vw);
   overflow: hidden;
-}
-.panel.slim {
-  width: min(684px, 96vw);
 }
 .panel section {
   display: flex;
@@ -191,7 +187,7 @@
   vertical-align: 0.07em;
   width: 8px;
   height: 8px;
-  border-radius: 3px;
+  border-radius: 50%;
   margin-right: 5px;
 }
 .matrix {
@@ -208,7 +204,7 @@
 }
 .matrix th,
 .matrix td {
-  padding: 7px 13px;
+  padding: 6px 10px;
   background: var(--paper);
   border-bottom: 1px solid var(--line);
   vertical-align: middle;
@@ -221,7 +217,7 @@
   vertical-align: bottom;
   font-size: 13px;
   font-weight: 580;
-  padding-block: 12px;
+  padding-block: 10px;
 }
 .matrix tr > th:first-child {
   position: sticky;

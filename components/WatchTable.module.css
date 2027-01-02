@@ -39,7 +39,7 @@
   white-space: nowrap;
   vertical-align: middle;
   border-bottom: 1px solid var(--row);
-  padding: 7px 11px;
+  padding: 4px 11px;
 }
 .sheet tbody tr:last-child > * {
   border-bottom: 0;
@@ -51,7 +51,7 @@
   background: var(--wash);
   color: var(--sub);
   font-size: 12.5px;
-  height: 38px;
+  height: 36px;
   padding-block: 0;
 }
 .sheet thead th[aria-sort] {
@@ -61,7 +61,7 @@
   justify-content: flex-end;
   gap: 5px;
   margin-right: -2px;
-  height: 37px;
+  height: 35px;
   width: 100%;
   color: inherit;
 }
@@ -69,6 +69,11 @@
   color: var(--muted);
   height: 13px;
   width: 13px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sheet th:not([aria-sort]) .sort:not(:hover, :focus-visible) svg {
+    opacity: 0;
+  }
 }
 .sort:hover,
 .sort:hover svg,
@@ -135,6 +140,7 @@
 }
 .name :global(.identity b) {
   overflow-wrap: anywhere;
+  font-size: 13.5px;
 }
 .name :global(.identity small) {
   font-size: 11.5px;
@@ -226,19 +232,21 @@
   content: "/ ";
 }
 [data-leading="true"] .gap {
+  min-width: max-content;
+  padding-left: 6px;
   color: var(--accent);
   font-weight: 630;
 }
 @container metrics (max-width: 1110px) {
   .gap {
     width: 48px;
-    font-size: 11px;
+    font-size: 11.5px;
   }
   .gapHeading {
     margin-left: 3px;
   }
   [data-leading="true"] .gap {
-    font-size: 10px;
+    font-size: 11px;
   }
 }
 @container metrics (max-width: 945px) {
@@ -305,7 +313,7 @@
   font-weight: 550;
   margin-right: 2px;
 }
-@container metrics (max-width: 980px) {
+@container metrics (max-width: 945px) {
   .price {
     position: relative;
   }
@@ -452,9 +460,11 @@
   }
   .sort {
     text-align: right;
+    margin-right: 0;
     gap: 2px;
   }
   .sort svg {
+    order: -1;
     width: 12px;
     height: 12px;
   }
@@ -463,7 +473,7 @@
     word-break: keep-all;
   }
   .sheet[data-dense] [data-column] {
-    padding-inline: 7px;
+    padding-inline: 5px;
   }
   /* Let board names and measures wrap as two balanced words.
      Keep the price and context headings intact. */
@@ -471,7 +481,7 @@
     word-break: normal;
   }
 }
-@container metrics (min-width:821px) and (max-width:945px) {
+@container metrics (min-width:821px) and (max-width:980px) {
   .sheet[data-dense] [data-column] {
     padding-inline: 4px;
   }

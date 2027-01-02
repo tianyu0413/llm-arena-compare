@@ -1,5 +1,11 @@
 import { useActiveModel, useHighlight } from "./LinkedModels";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Kind } from "@/lib/arena";
 import {
@@ -150,7 +156,11 @@ function Readout({
     </b>
   );
   return (
-    <div className={styles.readout} data-readout={active}>
+    <div
+      className={styles.readout}
+      data-readout={active}
+      data-ahead={!behind && !tied && item === subject.item}
+    >
       {offscreen && item === subject.item ? (
         <button
           type="button"
@@ -186,16 +196,16 @@ function Readout({
           )
         ) : tied ? (
           <>
-            {t("显示同分 ", "Tie at ")}
+            {t("显示同分 ", "Tied at ")}
             <strong>{top.score.toFixed(1)}</strong>
           </>
         ) : (
           <>
             {behind
-              ? t("距最高 ", "Behind by ")
+              ? t("距组内第一 ", "Behind by ")
               : ranked.length === 2
-                ? t("高出 ", "Ahead by ")
-                : t("比组内第二名高 ", "Ahead by ")}
+                ? t("领先 ", "Ahead by ")
+                : t("领先第二名 ", "Ahead by ")}
             <strong>{gap.toFixed(1)}</strong>
             {t(" 分", " pts")}
           </>
@@ -247,6 +257,9 @@ function BoardRow({
   const tabStop =
     visible.find((m) => m.id === active) ?? visible[0] ?? top?.item;
   const normal = baseline === lowest && !fallback;
+  const origin = (
+    <span className={styles.origin} style={{ bottom: zero + "%" }} />
+  );
   return (
     <figure
       className={styles.chart}
@@ -258,26 +271,28 @@ function BoardRow({
       aria-label={title}
     >
       <figcaption>
-        <button
-          className={styles.title}
-          ref={heading}
-          type="button"
-          onClick={() => onBoard(slot)}
-          aria-haspopup="dialog"
-        >
-          {title}
-          <ChevronDown />
-        </button>
-        <time dateTime={date} title={date}>
-          <span className="sr-only">{date}</span>
-          <span aria-hidden="true">{date.slice(5).replace("-", "/")}</span>
-        </time>
+        <div className={styles.heading}>
+          <button
+            className={styles.title}
+            ref={heading}
+            type="button"
+            onClick={() => onBoard(slot)}
+            aria-haspopup="dialog"
+          >
+            {title}
+            <ChevronDown />
+          </button>
+          <time dateTime={date} title={date}>
+            <span className="sr-only">{date}</span>
+            <span aria-hidden="true">{date.slice(5).replace("-", "/")}</span>
+          </time>
+          {fallback && (
+            <small>
+              {t("基准缺榜，改用最高分", "No baseline, using top score")}
+            </small>
+          )}
+        </div>
         {!raw && <Readout {...{ items, t, data, colors, page }} />}
-        {fallback && (
-          <small>
-            {t("基准缺榜，改用最高分", "No baseline, using top score")}
-          </small>
-        )}
       </figcaption>
       {raw ? (
         <div className={styles.empty}>
@@ -336,9 +351,14 @@ function BoardRow({
                       data-active={item.id === active}
                       title={name}
                     >
-                      {item.ambiguous
-                        ? t("未匹配", "Unmatched")
-                        : t("未上榜", "Unranked")}
+                      <span className={styles.plot}>
+                        <span>
+                          {item.ambiguous
+                            ? t("未匹配", "Unmatched")
+                            : t("未上榜", "Unranked")}
+                        </span>
+                        {origin}
+                      </span>
                     </span>
                   );
                 const { score, rank } = row;
@@ -420,10 +440,7 @@ function BoardRow({
                           </span>
                         </span>
                       </span>
-                      <span
-                        className={styles.origin}
-                        style={{ bottom: zero + "%" }}
-                      />
+                      {origin}
                     </span>
                   </button>
                 );
@@ -457,12 +474,16 @@ export function ScoreComparison(props: Props) {
       <div
         ref={root}
         className={styles.grid}
+        style={{ "--items": items.length } as CSSProperties}
         data-plots=""
         data-long={items.some((m) => m.name.length > 25)}
       >
         <div className={styles.legend}>
           <div className={styles.settings}>
             <Reference {...props} />
+            {!scroll && charts.some((c) => !c.raw) && (
+              <span className={styles.key}>{t("组内分差", "Score gap")}</span>
+            )}
             {scroll && (
               <div className={styles.pager}>
                 <button

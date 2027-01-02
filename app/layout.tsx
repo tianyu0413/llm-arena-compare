@@ -5,7 +5,7 @@ import "./dialogs.css";
 export const metadata: Metadata = {
   title: "LLM Arena Compare · 模型自选对比",
   description:
-    "自选 AI 模型，在 Arena 多个榜单查看同榜分差、名次变化、参考价格与上下文。Compare model scores within Arena boards and track rank changes.",
+    "对比自选模型在 Arena 八张榜单上的得分、排名变化，以及 OpenRouter 的 API 参考价和上下文长度。",
   icons: { icon: "/favicon.svg" },
 };
 
