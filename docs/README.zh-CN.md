@@ -1,48 +1,72 @@
 # LLM Arena Compare 使用指南
 
-[在线体验 ↗](https://llm-arena-compare.vercel.app/) · [项目首页](../README.md) · [English](README.en.md) · [榜单与数据口径](data.md) · [开发验收](validation.md)
+[打开网站](https://llm-arena-compare.vercel.app/) · [项目首页](../README.md) · [English](README.en.md)
 
-[打开在线版](https://llm-arena-compare.vercel.app/) 后，先试着点一下你常用的模型那根柱子。两行数字会一起变成相对它的分差。选择「柱高基准」里的「所选最低分」，就能回到初始视图。
+## 自选列表
 
-## 从添加模型到查看排名
+首次打开会显示一组示例。点「示例」可换一组，清空后刷新仍是空列表。
 
-1. 初次打开时有一组示例，可以切换到其他示例或清空。点「添加模型」，按型号、厂商、别名或完整的 OpenRouter 路由查找。用 `/`、`Ctrl+K` 或 `⌘K` 也能搜索。输入完整且唯一的型号或路由可按回车直接加入。其他搜索先聚焦候选项，即使只剩一个结果。可用方向键浏览，核对版本和推理档位后按回车加入。自选清空后保持为空。
-2. 默认并列看「综合文本」和「编程问答」。点任一图的标题可以看该组在各榜的覆盖，或改看 Agent 能力、数学问答、中文对话、困难提示、视觉理解、WebDev 网页开发。编程问答看编程相关对话中的回答偏好，WebDev 看生成网页的偏好。两者都不能推算代码通过率。示例组合「Agent 能力 · 编程问答」提供四个双榜都有成绩的型号与档位。
-3. 同一个模型在两张榜上占同一列、用同一种颜色。手机上左右滑动，表头和两张榜一起移动。榜首在屏幕外时，点带箭头的型号可以直接跳过去。**柱顶默认显示得分和全榜排名，柱高表示分差**。每榜从本组最低分起算，零点表示与基准同分。刻度可能不同，只在同榜同一期内比较。细微分差未必代表稳定优势。
-4. 打开「八榜对比」，并排查看排名、分数、距本组最高分的差距、输入输出价差和上下文。两项时直接并排显示，三项起可切换「各项概览」和「并排对比」。带星号的报价有分档或分时条件，点对比面板底部的入口查看阈值、时段及相应单价。
-5. 「排名变化」区分全榜名次升降和自选模型之间的前后换位。用同榜对照日的名次减去本期名次，正数表示上升，横线表示缺失。「数据与方法」列出发布日期和对照日。通常对照上一期，带星号的对照日采用上次有效快照，可能跨越多期。
+点击「添加模型」或按 <kbd>/</kbd>、<kbd>Ctrl</kbd> + <kbd>K</kbd>、<kbd>⌘</kbd> + <kbd>K</kbd> 搜索。可以输入型号、厂商、别名或 OpenRouter 路由。完整型号或路由只对应一个结果时，按回车直接添加。其他情况下，先用方向键选中具体版本和推理档位，再按回车。
 
-## 快速看分差
+自选、置顶、手动顺序和显示列都保存在当前浏览器。禁用本地存储时，修改仅在本页有效。连续点击表头可切换排序方向或恢复手动顺序。手机上的「价格」单独排序。
 
-榜单名旁边列出这一组里得分最高的模型和它比第二名高多少分。悬停、用键盘聚焦或只勾选一款，可以查看它与各榜组内最高分的差距。表格里的「距最高」按同榜显示分计算，例如 −10.8 表示比当前组最高分低 10.8 分。勾选两个以上模型时，只有组内行显示分差。手机上展开模型可查全榜名次与变化。分数保留一位小数，显示同分的型号仍可能有不同名次。
+## 比较模型
 
-## 自选与临时勾选
+默认显示综合文本和编程问答。点击图表标题可换榜。选择窗口列出每张榜单的上榜模型数。
 
-加入、移除、置顶及手动调整顺序都会自动保存。点击表头可排序、反向、恢复手动顺序。显示列可自定义，票数按需开启。手机可以展开模型查看细节。价格视图能临时排序，回到明细时恢复原顺序。
+| 操作 | 结果 |
+| --- | --- |
+| 悬停、用键盘聚焦或只勾选一款 | 高亮该模型。若排名靠后，显示与组内第一名的分差 |
+| 勾选两款或更多 | 按勾选顺序临时对比，清除勾选即可恢复 |
+| 点击柱子 | 以该模型为基准，正数表示高于它，负数表示低于它 |
+| 在「柱高基准」中选择「所选最低分」 | 恢复默认柱图 |
+| 点击「八榜对比」 | 查看各榜分数、名次、价格和上下文 |
+| 左右滑动任一张图 | 同步移动模型名和两张柱图，点带箭头的型号可定位到该列 |
 
-勾选一项会高亮模型，也可打开它的八榜详情。如果柱子在屏幕外，点「定位」就能看到它，两张图会一起移动。勾选两项起，首页柱图和八榜对比只看勾选项，按勾选顺序排列。表格排序不会打乱柱图的列。清除勾选后仍保留原自选。可以分享组合、导出 CSV、复制 Markdown 或批量移除，窄屏的更多操作收在「…」。单项导出含全部八榜，多项导出含当前两榜。CSV 另保留原始分数、置信区间、票数或 Agent 会话数、日期和数据出处。
+柱顶默认显示得分和全榜名次。柱高表示相对基准的分差，每张榜单独计算。默认基准是这组模型在该榜的最低分。分数保留一位小数，显示同分时官方排名可能不同。
 
-自选和偏好存在当前浏览器内，无需账号或数据库。禁用存储时页面会提示，修改仅在当前页面有效。支持旧收藏和 `?board=code&models=…` 链接。旧键 `code` 始终指 WebDev。旧名称不能唯一定位时不会自动替换。暂时离榜的已存 ID 重新出现时可恢复。
+默认显示组内第一名领先第二名的分差。表格里的「距最高」按本组最高分计算。改动柱高基准不会影响这两处数字。只比较同榜、同一期的分数，小分差可能来自抽样误差。
 
-分享链接单独打开，访问者可主动将模型加入自己的自选。链接包含型号 ID、两张榜和可选的基准模型。超长组合使用网址片段承载。成绩取自接收方当前可用快照。请仅将链接交给可以查看这些型号的人。
+「排名变化」同时列出全榜升降和自选模型之间的换位。上期名次减去本期名次为正时表示上升。对照日期见「数据与方法」，星号表示采用上次有效快照，可能跨越多期。
 
-## 本地运行
+## 对比示例
 
-使用 Node.js 24 或 22.13+ 及 npm。项目采用 Next.js、React、TypeScript 和 Tailwind。
+以下链接会单独打开一组模型，保留已有自选。分数取自当前可用快照。
 
-```sh
-npm ci
-npm run dev
-```
+- [编程问答与 WebDev][coding] 分别统计用户对编程回答和生成网页的偏好。
+- [Agent 能力与编程问答][agent] 使用 Arena 的任务能力指数和对话偏好分。两者均不能换算成任务成功率。
+- [中文对话与综合文本][chinese]、[数学问答与困难提示][math]、[视觉理解与综合文本][vision]。
 
-访问 [localhost:3000](http://localhost:3000)。生产构建、浏览器测试和截图方法见[开发验收](validation.md)。
+## 分享与导出
+
+分享链接包含模型 ID、榜单和可选的基准模型。长列表用网址片段传递。接收者可以点击「加入自选」保存模型。
+
+勾选后可导出 CSV、复制 Markdown 或批量移除。窄屏下点击「…」打开菜单。单项导出包含八榜，多项导出只包含当前两榜。CSV 还包括原始分数、置信区间、票数或 Agent 会话数、日期和来源。
+
+旧收藏和 `?board=code&models=…` 链接仍可用。`code` 对应 WebDev。无法唯一匹配的旧名称不会自动转换成相近型号。已保存的型号暂时离榜后，重新上榜即可恢复。
 
 ## 更新与来源
 
-`/api/arena` 提供随构建打包的快照。兼容接口 `/api/arena/text` 和 `/api/arena/code` 分别返回综合文本和 WebDev。若请求失败、响应不完整或数据发生回退，页面优先使用已校验的本地缓存。慢网下，已有新版自选的用户可以先看已验证的缓存。首次迁移旧收藏和打开分享链接时会等待网络响应或回退，避免使用较旧的模型目录误判缺失。发布超过七天的榜单会提示陈旧。跨 UTC 日期及页面从后台恢复时，重新判断榜单时效和报价预告到期日。
+本地开发见[项目首页](../README.md#本地运行)。网站读取仓库中的 `data/snapshot.json`，没有定时更新任务。更新数据后需要重新构建。
 
-手动运行 `npm run snapshot`，核对变更、执行测试并重新构建和启动。已配置 HTTPS 代理和系统信任库的 Node 24.5+ 环境可使用 `node --use-env-proxy --use-system-ca scripts/update.mjs`。脚本核验数据集修订、日期、分页索引、总数、重复记录、字段及报价目录完整性，全部通过才原子替换文件。无需凭据，未配置定时任务。
+```sh
+npm run snapshot
+git diff --stat -- data/snapshot.json
+npm test
+npm run check
+npm start
+```
 
-- [Arena 官方数据集](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) 采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。本项目筛选指定类别、整理模型标识，计算同榜分差和名次变化，并另行匹配价格。Agent 展示官方任务能力指数，其他榜单估计人类偏好，各榜样本不同且可能重叠，本站不计算跨榜总分。
-- [OpenRouter 公开目录](https://openrouter.ai/api/v1/models) 提供每百万文本 Token 的美元参考输入价、输出价和目录上下文上限。实际提供该价格的服务商可能支持更短的上下文。无法确认版本、档位或路由时保留缺失，排除免费与批量价。详见[匹配和回退规则](data.md)。
-- 源码采用 [MIT](../LICENSE)。模型图标来自 [LobeHub Icons](https://github.com/lobehub/lobe-icons)，采用 [MIT](../public/brands/LICENSE)。[Geist 字体](../public/fonts/OFL.txt) 采用 SIL 开放字体许可。
+脚本核对数据集修订、日期、分页、总数、重复记录和价格目录，全部通过后才替换快照。已配置 HTTPS 代理及系统信任库的 Node.js 24.5+ 环境也可运行 `node --use-env-proxy --use-system-ca scripts/update.mjs`。
+
+`/api/arena` 返回完整快照。`/api/arena/text` 和 `/api/arena/code` 分别返回综合文本和 WebDev。请求失败、数据不完整或版本倒退时，浏览器会尝试读取上次通过校验的本地缓存。榜单发布超过七天后，页面会提示数据已过期。
+
+[Arena 数据集](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) 采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。项目筛选类别、匹配型号，计算同榜分差和排名变化。[OpenRouter](https://openrouter.ai/api/v1/models) 的输入价、输出价按每百万文本 Token 计费，单位为美元。带星号的价格有分档或分时条件。最高上下文和最低报价可能来自不同服务商。
+
+[数据与匹配规则](data.md) · [构建与测试](validation.md) · [源码许可](../LICENSE) · [LobeHub 图标许可](../public/brands/LICENSE) · [Geist 字体许可](../public/fonts/OFL.txt)
+
+[chinese]: https://llm-arena-compare.vercel.app/?models=openai%2Fgpt-5.5%2Canthropic%2Fclaude%2520opus%25204.6%2Cgoogle%2Fgemini%25203.1%2520pro%2520preview%2Czai%2Fglm-5.3-flash&boards=chinese%2Ctext&ref=low
+[coding]: https://llm-arena-compare.vercel.app/?models=anthropic%2Fclaude%2520opus%25204.7%2Cxiaomi%2Fmimo-v2.6-pro%2Czai%2Fglm-5.3-flash%2Cminimax%2Fminimax-m4&boards=coding%2Ccode&ref=low
+[agent]: https://llm-arena-compare.vercel.app/?models=anthropic%2Fclaude%2520fable%25205.2%2520%28max%29%2Copenai%2Fgpt-6.3%2520astra%2520%28max%29%2Cgoogle%2Fgemini%25204%2520neon%2520%28xhigh%29%2Cmoonshot%2Fkimi%2520k3.2%2520flash%2520%28max%29&boards=agent%2Ccoding&ref=low
+[math]: https://llm-arena-compare.vercel.app/?models=openai%2Fgpt-5.5%2Canthropic%2Fclaude%2520opus%25204.8%2Cgoogle%2Fgemini%25203.1%2520pro%2520preview%2Cdeepseek%2Fdeepseek-v4-pro&boards=math%2Chard&ref=low
+[vision]: https://llm-arena-compare.vercel.app/?models=openai%2Fgpt-5.5%2Canthropic%2Fclaude%2520opus%25204.8%2Cgoogle%2Fgemini%25203.1%2520pro%2520preview%2Cmoonshot%2Fkimi%2520k2.6&boards=vision%2Ctext&ref=low
