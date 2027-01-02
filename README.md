@@ -1,8 +1,8 @@
 # LLM Arena Compare
 
-对比模型的 Arena 得分、排名变化和调用价格。自选列表保存在浏览器中。
+查看模型的 Arena 排名、分差和调用价格。浏览器会保存自选列表。
 
-**[打开在线版](https://llm-arena-compare.vercel.app/ "llm-arena-compare.vercel.app")** · [示例][coding] · [使用指南](docs/README.zh-CN.md) · [English](docs/README.en.md)
+**[打开在线版](https://llm-arena-compare.vercel.app/ "llm-arena-compare.vercel.app")** · [示例][coding] · [指南](docs/README.zh-CN.md) · [English](docs/README.en.md)
 
 <a href="https://llm-arena-compare.vercel.app/">
   <picture>
@@ -17,7 +17,7 @@
 
 ## 本地运行
 
-需要 Node.js 22.13 或更高版本。仓库自带[数据快照](data/snapshot.json)，无需配置密钥。
+需要 Node.js 22.13 或更高版本。仓库自带[数据快照](data/snapshot.json)，无需密钥。
 
 ```sh
 git clone https://github.com/tianyu0413/llm-arena-compare.git
@@ -35,6 +35,6 @@ npm run dev
 - 榜单来自 [Arena](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。本项目选取 8 个榜单，按型号匹配记录，计算同榜分差和排名变化。
 - 参考价和上下文上限来自 [OpenRouter](https://openrouter.ai/api/v1/models)。无法确认版本或推理档位时，价格显示为 `—`。
 
-[数据说明](docs/data.md) · [构建与测试](docs/validation.md) · [参与贡献](CONTRIBUTING.md) · [MIT 许可](LICENSE)
+[数据说明](docs/data.md) · [构建与测试](docs/validation.md) · [贡献](CONTRIBUTING.md) · [MIT](LICENSE)
 
 [coding]: https://llm-arena-compare.vercel.app/?models=anthropic%2Fclaude%2520opus%25204.7%2Cxiaomi%2Fmimo-v2.6-pro%2Czai%2Fglm-5.3-flash%2Cminimax%2Fminimax-m4&boards=coding%2Ccode&ref=low

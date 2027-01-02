@@ -2,7 +2,7 @@
 
 Compare Arena scores, rank changes and API prices for models on your watchlist. Your list stays in this browser.
 
-**[Open the app](https://llm-arena-compare.vercel.app/ "llm-arena-compare.vercel.app")** · [Example][coding] · [简体中文](README.zh-CN.md)
+**[Open app](https://llm-arena-compare.vercel.app/ "llm-arena-compare.vercel.app")** · [Example][coding] · [简体中文](README.zh-CN.md)
 
 Select **EN** in the header to switch to English.
 
